@@ -27,6 +27,7 @@ const serverTick = () => Math.floor(((Date.now() - st.epoch) / 1000) * st.rate);
 const SNAP_FILE = process.env.SNAPSHOT_FILE ?? path.join(DATA, "snapshot.bin");
 const SNAP_EVERY = Number(process.env.SNAPSHOT_EVERY_TICKS ?? 3600);   // ~1 real hour at rate 1
 let world: World;
+const HEALTH_MAX_LAG = Number(process.env.HEALTH_MAX_LAG_TICKS ?? 600);   // 10 sim-minutes behind at rate 1 = unhealthy
 const catchUp = () => {
   const t0 = Date.now(), target = serverTick();
   const snap = loadSnapshot(SNAP_FILE, st, target);
@@ -67,7 +68,9 @@ http.createServer((req, res) => {
     catch (e) { console.warn(`[snapshot] /api/snapshot failed: ${(e as Error).message}`); res.writeHead(500, cors); res.end("snapshot unavailable"); }
   }
   else if (u === "/api/stats") { res.writeHead(200, { "content-type": "application/json", ...cors }); res.end(JSON.stringify(stats())); }
-  else if (u === "/healthz") { res.writeHead(200, cors); res.end("ok"); }
+  // Health: 200 "ok" while the simulation keeps up with the clock; 503 if it is stuck
+  // or far behind (HEALTH_MAX_LAG_TICKS), so Render restarts it and the monitor alerts.
+  else if (u === "/healthz") { const lag = serverTick() - world.clock.tick; const ok = lag <= HEALTH_MAX_LAG; res.writeHead(ok ? 200 : 503, cors); res.end(ok ? "ok" : `lagging ${lag} ticks`); }
   else if (u === "/" || u === "/index.html") { try { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); res.end(html()); } catch { res.writeHead(500); res.end("dist/index.html missing: run npm run build:web"); } }
   else { res.writeHead(404); res.end("not found"); }
 }).listen(PORT, () => console.log(`[rw365] http://localhost:${PORT}  seed=${st.seed} rate=${st.rate} tick/s`));
