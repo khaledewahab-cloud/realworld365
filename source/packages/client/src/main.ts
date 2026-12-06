@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { World, Wx, WState, AState, getLots, SITE, GRID, ROAD_W, WORLD, MATS, type Pkg, type Mat } from "@rw365/sim-core";
+import { World, decodeWorld, Wx, WState, AState, getLots, SITE, GRID, ROAD_W, WORLD, MATS, type Pkg, type Mat } from "@rw365/sim-core";
 import * as G from "./gfx";
 import { BACKDROP } from "./backdrop";
 import { initStudio } from "./studio";
@@ -25,7 +25,18 @@ armSched();
 try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && s.seed) { seed = s.seed; mult = s.mult ?? mult; (world as any) = new World(seed, 150, 400); armSched(); (world as any).__target = s.tick + clamp(((Date.now() - s.ts) / 1000) * mult / 60, 0, 30 * 1440); } } catch { /* storage unavailable */ }
 // ---- 24/7 server mode: if the page is served by server/index.ts, follow the authoritative server clock
 let serverMode = false, srvTick = 0, srvAt = 0, srvRate = 1;
-async function syncServer(first: boolean) { if (sandbox()) return; try { const r = await fetch("/api/state", { cache: "no-store" }); if (!r.ok) return; const j = await r.json(); if (!j || typeof j.seed !== "number") return; if (first && (j.seed !== seed || world.clock.tick > j.tick)) { seed = j.seed; (world as any) = new World(seed, 150, 400); } serverMode = true; srvTick = j.tick; srvAt = performance.now(); srvRate = j.rate; ffTarget = Math.max(ffTarget, j.tick); } catch { /* offline demo mode */ } }
+async function syncServer(first: boolean) { if (sandbox()) return; try { const r = await fetch("/api/state", { cache: "no-store" }); if (!r.ok) return; const j = await r.json(); if (!j || typeof j.seed !== "number") return; if (first && (j.seed !== seed || world.clock.tick > j.tick)) { seed = j.seed; (world as any) = new World(seed, 150, 400); } if (first && j.tick - world.clock.tick > SNAP_MIN_GAP) await loadServerSnapshot(j.seed); serverMode = true; srvTick = j.tick; srvAt = performance.now(); srvRate = j.rate; ffTarget = Math.max(ffTarget, j.tick); } catch { /* offline demo mode */ } }
+// Start from the server's current world (portable snapshot) instead of replaying from tick 0.
+// Any problem (old server, network, bad data) -> keep the normal replay, so nothing breaks.
+const SNAP_MIN_GAP = 1440;   // only worth it when more than 1 sim day behind
+async function loadServerSnapshot(srvSeed: number) {
+  try {
+    const r = await fetch("/api/snapshot", { cache: "no-store" }); if (!r.ok) return;
+    const w = decodeWorld(await r.json());
+    if (w.seed !== srvSeed || w.clock.tick <= world.clock.tick) return;
+    (world as any) = w; seed = w.seed; lastEvIdx = 0;
+  } catch { /* fall back to replay */ }
+}
 function save() { try { localStorage.setItem(KEY, JSON.stringify({ seed, tick: world.clock.tick, ts: Date.now(), mult })); } catch { /* ignore */ } }
 
 let ffTarget = (world as any).__target ?? 540;   // fast-forward (offline catch-up) target tick
