@@ -3,7 +3,8 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { World } from "@rw365/sim-core";
+import { World, encodeWorld } from "@rw365/sim-core";
+import zlib from "node:zlib";
 import { loadSnapshot, saveSnapshot, catchUp as catchUpTo } from "./snapshot";
 
 // Works both from source (source/server/index.ts -> HTML in source/dist/) and as the
@@ -50,10 +51,22 @@ setInterval(() => {
 for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { saveSnapshot(SNAP_FILE, world, st); process.exit(0); });
 
 const stats = () => ({ tick: world.clock.tick, day: world.clock.day + 1, hour: world.clock.hour, population: world.agents.active, houses: world.sites.filter((s: any) => s.status === "COMPLETE").length + 30, activeSites: world.sites.filter((s: any) => s.status !== "COMPLETE").length, treasury: world.treasury, hash: world.hash(), uptimeSec: Math.floor(process.uptime()), aiTokens: 0, cost: "RM0" });
+// Portable snapshot for browsers (JSON, gzip ~35 KB): lets a visitor start from the
+// current world instead of replaying every tick. Rebuilt at most once a minute.
+let snapCache: { at: number; json: Buffer; gz: Buffer } | null = null;
+const portable = () => {
+  if (!snapCache || Date.now() - snapCache.at > 60_000) { const json = Buffer.from(JSON.stringify(encodeWorld(world))); snapCache = { at: Date.now(), json, gz: zlib.gzipSync(json) }; }
+  return snapCache;
+};
 const html = () => { const f = path.join(root, "index.html"); return fs.readFileSync(fs.existsSync(f) ? f : path.join(root, "dist/index.html")); };
 http.createServer((req, res) => {
   const u = (req.url ?? "/").split("?")[0]; const cors = { "access-control-allow-origin": "*", "cache-control": "no-store" };
   if (u === "/api/state") { res.writeHead(200, { "content-type": "application/json", ...cors }); res.end(JSON.stringify({ seed: st.seed, tick: serverTick(), rate: st.rate, now: Date.now() })); }
+  else if (u === "/api/snapshot") {
+    try { const p = portable(), gz = /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""));
+      res.writeHead(200, { "content-type": "application/json", ...cors, ...(gz ? { "content-encoding": "gzip" } : {}), vary: "accept-encoding" }); res.end(gz ? p.gz : p.json); }
+    catch (e) { console.warn(`[snapshot] /api/snapshot failed: ${(e as Error).message}`); res.writeHead(500, cors); res.end("snapshot unavailable"); }
+  }
   else if (u === "/api/stats") { res.writeHead(200, { "content-type": "application/json", ...cors }); res.end(JSON.stringify(stats())); }
   // Health: 200 "ok" while the simulation keeps up with the clock; 503 if it is stuck
   // or far behind (HEALTH_MAX_LAG_TICKS), so Render restarts it and the monitor alerts.
