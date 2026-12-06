@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REAL WORLD 365 — Dunia Simulasi Hidup</title>
+<style>
+:root{--bg:#0b1220;--panel:rgba(12,20,36,.82);--line:rgba(255,255,255,.12);--tx:#e8eef8;--mut:#93a3bd;--ok:#3ddc84;--warn:#ffc13b;--bad:#ff5d5d;--acc:#5ab0ff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.panel{position:fixed;background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+button{font:inherit;color:var(--tx);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:5px 9px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.16)}button.on{background:var(--acc);color:#04101f;border-color:var(--acc);font-weight:600}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<style>
+#top{top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+#top h1{margin:0;font-size:14px;letter-spacing:.12em}#top h1 small{color:var(--mut);font-weight:400;letter-spacing:0;margin-left:6px}
+.grp{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.lbl{color:var(--mut);font-size:11px;margin-right:2px}
+#clock{font-weight:700;font-variant-numeric:tabular-nums;font-size:15px}#wx{color:var(--mut)}
+.tok{margin-left:auto;color:var(--ok);font-weight:600}
+</style>
+<div id="top" class="panel">
+  <h1>REAL WORLD 365<small>bukan game — dunia yang hidup sendiri</small></h1>
+  <div><span id="clock">—</span> <span id="wx"></span></div>
+  <div class="grp"><span class="lbl">Kelajuan</span><span id="speeds" class="grp"></span></div>
+  <div class="grp"><span class="lbl">Kamera</span><span id="cams" class="grp"></span></div>
+  <div class="grp"><button id="replay" title="Mula semula dari tanah kosong pada kelajuan time-lapse">⏪ Time-lapse</button><button id="reset" title="Dunia baharu (benih baharu)">↺ Dunia baharu</button></div>
+  <div class="tok" title="Token AI digunakan semasa simulasi berjalan">Token AI: 0 · Kos: RM0</div>
+</div>
+<style>
+#left{top:112px;left:10px;width:300px;max-height:calc(100% - 186px);overflow:auto}
+#right{top:112px;right:10px;width:310px;max-height:calc(100% - 186px);overflow:auto}
+h2{margin:0 0 6px;font-size:11px;letter-spacing:.1em;color:var(--mut);text-transform:uppercase}
+.pk{display:grid;grid-template-columns:18px 1fr auto;gap:2px 6px;align-items:center;margin:5px 0}
+.bar{grid-column:2/4;height:5px;background:rgba(255,255,255,.1);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok);width:0}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mut)}.rs{color:var(--mut);font-size:11px;grid-column:2/4}
+.g{background:var(--ok)}.y{background:var(--warn)}.r{background:var(--bad)}
+.row{display:flex;justify-content:space-between;gap:8px;margin:2px 0;font-variant-numeric:tabular-nums}.row span:first-child{color:var(--mut)}
+#ev div{padding:3px 0;border-bottom:1px solid var(--line)}#ev time{color:var(--mut);font-size:11px;margin-right:6px}
+.sec{margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+#foot{bottom:10px;left:10px;right:10px;color:var(--mut);font-size:11px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#ff{position:fixed;inset:0;background:rgba(5,9,18,.88);display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;z-index:9;text-align:center}
+#ff b{font-size:16px}#ffbar{width:260px;height:6px;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden}#ffbar i{display:block;height:100%;width:0;background:var(--acc)}
+#cctv{position:fixed;top:122px;left:50%;transform:translateX(-50%);display:none;color:#fff;font:12px ui-monospace,Menlo,monospace;text-shadow:0 0 4px #000;pointer-events:none}
+#cctv i{display:inline-block;width:9px;height:9px;border-radius:50%;background:#f33;margin-right:6px}
+.tg{display:none}
+#c{touch-action:none}
+button{min-height:28px}
+@media (max-width:820px){button{min-height:38px;padding:6px 10px}#top{flex-wrap:wrap}#left,#right{display:none;top:auto;bottom:44px;left:10px;right:10px;width:auto;max-height:42%}#left.show,#right.show{display:block}.tg{display:inline-block}.tok{margin-left:0}}
+</style>
+<div id="left" class="panel">
+  <h2>Bandar</h2><div id="cityst"></div><div class="grp" id="city" style="margin:6px 0 4px"></div><div class="lbl">Pilih tapak · kekunci [ ]</div>
+  <div class="sec"><h2 id="ph">Pembinaan</h2><div id="pkgs"></div></div>
+  <div class="sec"><h2>Tapak &amp; kewangan</h2><div id="fin"></div></div>
+  <div class="sec"><h2>Ekonomi kedai</h2><div id="shops"></div></div>
+  <div class="sec"><h2>Graf ekonomi</h2><canvas id="gr" width="278" height="236" style="width:100%;height:auto"></canvas></div>
+</div>
+<div id="right" class="panel">
+  <h2>Agent Activity Monitor</h2><div id="agents"></div>
+  <div class="sec"><h2>Dasar &amp; Peristiwa <small id="sbx" style="color:#ffb020;font-weight:400"></small></h2>
+    <div class="row"><span>Cukai kedai</span><span id="o_shop">5%</span></div><input id="p_shop" type="range" min="0" max="15" step="1" value="5" style="width:100%">
+    <div class="row"><span>Cukai pekerja/hari</span><span id="o_work">RM 45</span></div><input id="p_work" type="range" min="0" max="120" step="5" value="45" style="width:100%">
+    <div class="row"><span>Gaji (×)</span><span id="o_wage">1.0×</span></div><input id="p_wage" type="range" min="0.5" max="2" step="0.1" value="1" style="width:100%">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button id="ev_rain">⛈️ Hujan lebat</button><button id="ev_clear">☀️ Cerah</button><button id="ev_fest">🎉 Perayaan</button><button id="ev_follow">👤 Ikut orang</button></div>
+    <div id="follow" style="margin-top:6px;color:var(--mut);font-size:12px"></div>
+  </div>
+  <div class="sec"><h2>World Timeline</h2><div id="ev"></div></div>
+</div>
+<div id="cctv"><i></i><span id="cctvt"></span></div>
+<div id="foot" class="panel"><span>Simulasi (kod sama dengan <code>sim-core</code>) berjalan dalam pelayar anda, deterministik dan tanpa AI. Dunia dikira daripada jam server 24/7 (sama di semua peranti); jika server tidak dicapai, ia dikira semula daripada masa berlalu.</span><span><button class="tg" id="tgl">Binaan</button> <button class="tg" id="tgr">Aktiviti</button> Seret = putar · Roda = zum · Shift+seret = alih</span></div>
+<div id="ff"><b id="fft">Mengira perkembangan semasa anda tiada…</b><div id="ffbar"><i></i></div><div id="ffs" style="color:var(--mut)"></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>/*__BUNDLE__*/</script>
+</body>
+</html>

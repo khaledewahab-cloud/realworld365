@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: realworld365
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: SEED
+        value: "20261206"
+      - key: EPOCH_MS
+        value: "1796546000000"
+      - key: TICKS_PER_SEC
+        value: "1"

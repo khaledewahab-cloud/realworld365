@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler", "strict": true,
+    "noUncheckedIndexedAccess": false, "skipLibCheck": true, "noEmit": true, "types": ["node"],
+    "baseUrl": ".", "paths": { "@rw365/shared": ["packages/shared/src/index.ts"], "@rw365/sim-core": ["packages/sim-core/src/index.ts"] }
+  },
+  "include": ["packages/*/src", "packages/*/test", "tools"]
+}
