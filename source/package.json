@@ -10,6 +10,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "bench": "tsx tools/bench.ts",
     "build:web": "tsx tools/build-web.ts",
+    "build:server": "tsx tools/build-server.ts",
+    "build": "npm run build:web && npm run build:server",
+    "release": "npm run build && tsx tools/release.ts",
     "start": "tsx server/index.ts"
   },
   "devDependencies": {

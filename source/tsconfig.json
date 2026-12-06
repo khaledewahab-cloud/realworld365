@@ -4,5 +4,5 @@
     "noUncheckedIndexedAccess": false, "skipLibCheck": true, "noEmit": true, "types": ["node"],
     "baseUrl": ".", "paths": { "@rw365/shared": ["packages/shared/src/index.ts"], "@rw365/sim-core": ["packages/sim-core/src/index.ts"] }
   },
-  "include": ["packages/*/src", "packages/*/test", "tools"]
+  "include": ["packages/*/src", "packages/*/test", "tools", "server"]
 }

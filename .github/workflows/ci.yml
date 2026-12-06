@@ -1,0 +1,66 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    name: typecheck, test, build (source/)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: source
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Root index.html / server.mjs match the source build
+        run: |
+          cmp dist/index.html ../index.html || { echo "::error::index.html at repo root is out of date. Run: cd source && npm run release"; exit 1; }
+          cmp dist/server.mjs ../server.mjs || { echo "::error::server.mjs at repo root is out of date. Run: cd source && npm run release"; exit 1; }
+
+  smoke:
+    name: smoke test deployed server.mjs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Snapshot + HTTP endpoints
+        env:
+          PORT: "18080"
+          DATA_DIR: ${{ runner.temp }}/rw-data
+          SEED: "20261206"
+          TICKS_PER_SEC: "1"
+        run: |
+          # epoch = 1 day ago (keeps the test fast and constant over time)
+          export EPOCH_MS=$(( $(date +%s%3N) - 86400000 ))
+          node server.mjs --snapshot-only
+          node server.mjs > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS localhost:$PORT/healthz && break; sleep 1; done
+          curl -fsS localhost:$PORT/api/stats | tee stats.json
+          node -e 'const s=require("./stats.json"); if(!(s.tick>0 && s.hash)) process.exit(1)'
+          curl -fsS -o /dev/null localhost:$PORT/
+          cat server.log
+          grep -q "snapshot tick" server.log
+
+  docker:
+    name: docker build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t realworld365 .

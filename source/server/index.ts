@@ -4,8 +4,12 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { World } from "@rw365/sim-core";
+import { loadSnapshot, saveSnapshot, catchUp as catchUpTo } from "./snapshot";
 
-const root = path.resolve(import.meta.dirname, "..");
+// Works both from source (source/server/index.ts -> HTML in source/dist/) and as the
+// bundled server.mjs next to index.html at the repo root (see tools/build-server.ts).
+const here = import.meta.dirname;
+const root = fs.existsSync(path.join(here, "index.html")) ? here : path.resolve(here, "..");
 const DATA = process.env.DATA_DIR ?? path.join(root, "data");
 const PORT = Number(process.env.PORT ?? 8080);
 const RATE = Number(process.env.TICKS_PER_SEC ?? 1);              // 1 tick = 1 sim minute -> 1 sim day = 24 real minutes
@@ -18,13 +22,34 @@ if (process.env.EPOCH_MS) st = { seed: Number(process.env.SEED ?? 20261206), epo
 else try { st = JSON.parse(fs.readFileSync(FILE, "utf8")); } catch { st = { seed: 20261206, epoch: Date.now(), rate: RATE }; fs.writeFileSync(FILE, JSON.stringify(st)); }
 const serverTick = () => Math.floor(((Date.now() - st.epoch) / 1000) * st.rate);
 
-let world = new World(st.seed, 150, 400);
-const catchUp = () => { const t0 = Date.now(); let t = serverTick(); while (world.clock.tick < t) world.step(Math.min(1440, t - world.clock.tick)); console.log(`[boot] replayed to tick ${world.clock.tick} in ${Date.now() - t0}ms`); };
+// Snapshot: boot from the last saved state instead of replaying every tick since EPOCH.
+const SNAP_FILE = process.env.SNAPSHOT_FILE ?? path.join(DATA, "snapshot.bin");
+const SNAP_EVERY = Number(process.env.SNAPSHOT_EVERY_TICKS ?? 3600);   // ~1 real hour at rate 1
+let world: World;
+const catchUp = () => {
+  const t0 = Date.now(), target = serverTick();
+  const snap = loadSnapshot(SNAP_FILE, st, target);
+  world = snap ?? new World(st.seed, 150, 400);
+  const from = world.clock.tick;
+  catchUpTo(world, target);
+  console.log(`[boot] ${from ? `snapshot tick ${from} -> ` : "replayed to "}tick ${world.clock.tick} in ${Date.now() - t0}ms`);
+};
 catchUp();
-setInterval(() => { const t = serverTick(); if (t > world.clock.tick) world.step(Math.min(t - world.clock.tick, 5000)); }, 1000);
+// `--snapshot-only`: replay to now, write the snapshot and exit (used at Docker build time).
+if (process.argv.includes("--snapshot-only")) {
+  const ok = saveSnapshot(SNAP_FILE, world!, st);
+  console.log(`[snapshot] ${ok ? "wrote" : "FAILED"} ${SNAP_FILE} at tick ${world!.clock.tick}`);
+  process.exit(ok ? 0 : 1);
+}
+let lastSnap = world!.clock.tick;
+setInterval(() => {
+  const t = serverTick(); if (t > world.clock.tick) world.step(Math.min(t - world.clock.tick, 5000));
+  if (world.clock.tick - lastSnap >= SNAP_EVERY && saveSnapshot(SNAP_FILE, world, st)) lastSnap = world.clock.tick;
+}, 1000);
+for (const sig of ["SIGTERM", "SIGINT"] as const) process.on(sig, () => { saveSnapshot(SNAP_FILE, world, st); process.exit(0); });
 
 const stats = () => ({ tick: world.clock.tick, day: world.clock.day + 1, hour: world.clock.hour, population: world.agents.active, houses: world.sites.filter((s: any) => s.status === "COMPLETE").length + 30, activeSites: world.sites.filter((s: any) => s.status !== "COMPLETE").length, treasury: world.treasury, hash: world.hash(), uptimeSec: Math.floor(process.uptime()), aiTokens: 0, cost: "RM0" });
-const html = () => fs.readFileSync(path.join(root, "dist/index.html"));
+const html = () => { const f = path.join(root, "index.html"); return fs.readFileSync(fs.existsSync(f) ? f : path.join(root, "dist/index.html")); };
 http.createServer((req, res) => {
   const u = (req.url ?? "/").split("?")[0]; const cors = { "access-control-allow-origin": "*", "cache-control": "no-store" };
   if (u === "/api/state") { res.writeHead(200, { "content-type": "application/json", ...cors }); res.end(JSON.stringify({ seed: st.seed, tick: serverTick(), rate: st.rate, now: Date.now() })); }
