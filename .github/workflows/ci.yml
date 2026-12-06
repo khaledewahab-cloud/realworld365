@@ -1,0 +1,44 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax check
+        run: node --check server.mjs
+      - name: Determinism self-test (snapshot restore == full replay)
+        run: node server.mjs --selftest
+      - name: Smoke test HTTP endpoints
+        env:
+          PORT: "18080"
+          DATA_DIR: ${{ runner.temp }}/rw-data
+          SEED: "20261206"
+          TICKS_PER_SEC: "1"
+        run: |
+          # epoch = 1 day ago (keeps the test fast and constant over time)
+          export EPOCH_MS=$(( $(date +%s%3N) - 86400000 ))
+          node server.mjs --snapshot-only
+          node server.mjs > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS localhost:$PORT/healthz && break; sleep 1; done
+          curl -fsS localhost:$PORT/api/stats | tee stats.json
+          node -e 'const s=require("./stats.json"); if(!(s.tick>0 && s.hash)) process.exit(1)'
+          curl -fsS -o /dev/null localhost:$PORT/
+          grep -q "snapshot tick" server.log && cat server.log
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Docker build
+        run: docker build -t realworld365 .
