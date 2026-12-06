@@ -1,0 +1,57 @@
+name: monitor
+# Uptime check for the live server. When it is down, open a GitHub issue
+# (GitHub emails the repo owner); when it is back up, comment and close it.
+# Set a repository variable MONITOR_URL to change the address.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      URL: ${{ vars.MONITOR_URL || 'https://realworld365.onrender.com' }}
+      GH_TOKEN: ${{ github.token }}
+      LABEL: server-down
+    steps:
+      - name: Check /healthz and /api/stats (retries cover a Render cold start)
+        id: probe
+        run: |
+          ok=0
+          for i in 1 2 3 4 5; do
+            if curl -fsS -m 60 "$URL/healthz" > health.txt && curl -fsS -m 30 "$URL/api/stats" > stats.json \
+               && node -e 'const s=require("./stats.json"); if(!(s.tick>0 && s.hash)) process.exit(1)'; then ok=1; break; fi
+            echo "attempt $i failed: $(cat health.txt 2>/dev/null)"; sleep 30
+          done
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+          if [ "$ok" = 1 ]; then echo "UP: $(cat stats.json)"; else echo "DOWN after 5 attempts"; fi
+      - name: Open or close the alert issue
+        env:
+          OK: ${{ steps.probe.outputs.ok }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/$REPO/labels" -f name="$LABEL" -f color=d73a4a -f description="Server monitor alert" >/dev/null 2>&1 || true
+          open=$(gh api "repos/$REPO/issues?state=open&labels=$LABEL&per_page=1" --jq '.[0].number // empty')
+          now=$(date -u +"%Y-%m-%d %H:%M UTC")
+          if [ "$OK" = 1 ]; then
+            if [ -n "$open" ]; then
+              gh api "repos/$REPO/issues/$open/comments" -f body="✅ Server kembali normal pada $now. ($RUN_URL)" >/dev/null
+              gh api -X PATCH "repos/$REPO/issues/$open" -f state=closed >/dev/null
+              echo "closed alert #$open"
+            fi
+          else
+            if [ -z "$open" ]; then
+              gh api "repos/$REPO/issues" -f title="🔴 Server REAL WORLD 365 tidak menjawab" -f "labels[]=$LABEL" \
+                -f body="Pemantau gagal mencapai $URL/healthz atau /api/stats sebanyak 5 kali pada $now. Semak dashboard Render (Logs / Events). Isu ini ditutup sendiri bila server pulih. ($RUN_URL)" >/dev/null
+              echo "opened alert"
+            fi
+            exit 1
+          fi
