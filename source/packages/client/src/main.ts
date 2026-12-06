@@ -5,6 +5,7 @@ import { BACKDROP } from "./backdrop";
 import { initStudio } from "./studio";
 import { initLife } from "./life";
 import { bakeInto } from "./bake";
+import { initReport } from "./report";
 import { GRASS_C, GRASS_N, GRASS_R, FOLIAGE } from "./photo";
 declare const THREE: any;
 
@@ -710,6 +711,8 @@ STUDIO = initStudio({ seed: () => seed, world: () => world, P, getLots, SITE, se
     if (camMode === "follow") { const a = w.agents, i = followI % Math.max(1, a.active); el("follow").textContent = `Orang #${i + 1} · ${STN[a.state[i]] ?? ""}${RSN[a.reason[i]] ? " (" + RSN[a.reason[i]] + ")" : ""} · lapar ${Math.round(a.hunger[i] * 100)}% · tenaga ${Math.round(a.energy[i] * 100)}% · dompet ${rm(a.wallet[i])}`; } else el("follow").textContent = "";
   }, 1000);
 }
+// Fasa 20: laporan harian bandar (baca sahaja)
+initReport({ world: () => world, top: document.getElementById("top"), catchingUp: () => $("ff").style.display === "flex" });
 // ------------------------------------------------------------------ main loop
 function resize() { const h = innerHeight, w = STUDIO?.active ? Math.floor(h * 9 / 16) : innerWidth; renderer.setSize(w, h, false); canvas.style.cssText = STUDIO?.active ? `inset:0 auto auto 50%;transform:translateX(-50%);width:${w}px;height:${h}px` : ""; camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener("resize", resize); resize(); buildPkgs(); refreshUI();
