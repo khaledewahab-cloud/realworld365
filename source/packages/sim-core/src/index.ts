@@ -5,3 +5,4 @@ export * from "./roads";
 export * from "./weather";
 export * from "./site";
 export * from "./world";
+export * from "./portable";

@@ -73,7 +73,11 @@ button{min-height:28px}
 <div id="cctv"><i></i><span id="cctvt"></span></div>
 <div id="foot" class="panel"><span>Simulasi (kod sama dengan <code>sim-core</code>) berjalan dalam pelayar anda, deterministik dan tanpa AI. Dunia dikira daripada jam server 24/7 (sama di semua peranti); jika server tidak dicapai, ia dikira semula daripada masa berlalu.</span><span><button class="tg" id="tgl">Binaan</button> <button class="tg" id="tgr">Aktiviti</button> Seret = putar · Roda = zum · Shift+seret = alih</span></div>
 <div id="ff"><b id="fft">Mengira perkembangan semasa anda tiada…</b><div id="ffbar"><i></i></div><div id="ffs" style="color:var(--mut)"></div></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- Three.js r128 (npm three@0.128.0). SRI = sha384 of build/three.min.js, checked in packages/client/test/three-sri.test.ts.
+     Primary: jsDelivr. Fallback: unpkg (same npm file, same hash). If both fail, show a message instead of a blank page. -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"></script>
+<script>window.THREE||document.write('<script src="https://unpkg.com/three@0.128.0/build/three.min.js" integrity="sha384-CI3ELBVUz9XQO+97x6nwMDPosPR5XvsxW2ua7N1Xeygeh1IxtgqtCkGfQY9WWdHu" crossorigin="anonymous"><\/script>')</script>
+<script>if(!window.THREE){var f=document.getElementById("ff");if(f){f.style.display="flex";document.getElementById("fft").textContent="Enjin 3D (Three.js) gagal dimuat. Semak sambungan internet dan muat semula halaman.";}}</script>
 <script>/*__BUNDLE__*/</script>
 </body>
 </html>
