@@ -7,19 +7,39 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
+  source:
+    name: typecheck, test, build (source/)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: source
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Syntax check
-        run: node --check server.mjs
-      - name: Determinism self-test (snapshot restore == full replay)
-        run: node server.mjs --selftest
-      - name: Smoke test HTTP endpoints
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Root index.html / server.mjs match the source build
+        run: |
+          cmp dist/index.html ../index.html || { echo "::error::index.html at repo root is out of date. Run: cd source && npm run release"; exit 1; }
+          cmp dist/server.mjs ../server.mjs || { echo "::error::server.mjs at repo root is out of date. Run: cd source && npm run release"; exit 1; }
+
+  smoke:
+    name: smoke test deployed server.mjs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Snapshot + HTTP endpoints
         env:
           PORT: "18080"
           DATA_DIR: ${{ runner.temp }}/rw-data
@@ -34,11 +54,13 @@ jobs:
           curl -fsS localhost:$PORT/api/stats | tee stats.json
           node -e 'const s=require("./stats.json"); if(!(s.tick>0 && s.hash)) process.exit(1)'
           curl -fsS -o /dev/null localhost:$PORT/
-          grep -q "snapshot tick" server.log && cat server.log
+          cat server.log
+          grep -q "snapshot tick" server.log
+
   docker:
+    name: docker build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Docker build
-        run: docker build -t realworld365 .
+      - run: docker build -t realworld365 .

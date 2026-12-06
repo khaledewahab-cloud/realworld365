@@ -11,16 +11,36 @@ dunia yang sama tanpa pangkalan data.
 
 | Fail | Fungsi |
 |---|---|
-| `index.html` | Paparan 3D (Three.js r128 dari CDN), UI, Studio Cerita |
-| `server.mjs` | Server Node.js 22: jalankan simulasi, API, snapshot |
+| `source/` | **Kod sumber asal** (monorepo TypeScript), lihat di bawah |
+| `index.html` | Hasil build `source/` (paparan 3D, Three.js r128 dari CDN) |
+| `server.mjs` | Hasil build `source/server` (simulasi, API, snapshot) |
 | `Dockerfile` | Imej untuk deploy (buat snapshot semasa build) |
 | `render.yaml` | Konfigurasi Render (pelan percuma) |
 | `.github/workflows/ci.yml` | Ujian automatik setiap push / PR |
 | `.github/workflows/keepalive.yml` | Ping `/healthz` setiap 5 minit |
 | `renders/` | Gambar rujukan |
 
-> Nota: `server.mjs` dan `index.html` ialah kod yang sudah dibina (minified).
-> Kod sumber asal belum ada dalam repo ini.
+> Jangan sunting `index.html` atau `server.mjs` di akar secara terus: kedua-duanya
+> dijana daripada `source/`. CI akan gagal jika ia tidak sepadan dengan hasil build.
+
+## Kod sumber (`source/`)
+
+Monorepo TypeScript: `packages/sim-core` (simulasi deterministik + ujian),
+`packages/client` (Three.js, Studio Cerita), `packages/shared` (RNG),
+`server/` (API 24/7 + snapshot), `tools/` (skrip build esbuild).
+
+```bash
+cd source
+npm ci                  # pasang dependency (ikut package-lock.json)
+npm run typecheck       # semak jenis TypeScript
+npm test                # ujian vitest
+npm run build           # dist/index.html + dist/server.mjs
+npm run release         # build, kemudian salin kedua-dua fail ke akar repo
+npm start               # jalankan server terus dari sumber (tsx)
+```
+
+Aliran kerja untuk perubahan: sunting dalam `source/` → `npm run release` →
+commit `source/` **dan** `index.html` + `server.mjs` di akar bersama-sama.
 
 ## Jalankan secara lokal
 
@@ -58,11 +78,11 @@ Sekarang:
 4. `Dockerfile` buat snapshot semasa build, supaya container di Render
    (yang tiada disk kekal pada pelan percuma) boot dengan pantas.
 
-Arahan berguna:
+Kod snapshot: `source/server/snapshot.ts`, diuji dalam
+`source/server/snapshot.test.ts` (snapshot + sambung == replay penuh).
 
 ```bash
 node server.mjs --snapshot-only   # replay hingga sekarang, tulis snapshot, keluar
-node server.mjs --selftest        # pastikan snapshot + sambung == replay penuh
 ```
 
 ## Endpoint
@@ -82,5 +102,9 @@ Render membaca `render.yaml` dan membina `Dockerfile`. Nilai `SEED`,
 
 ## CI
 
-`.github/workflows/ci.yml` menjalankan: semakan sintaks, `--selftest`
-determinisme, ujian asap endpoint HTTP, dan `docker build`.
+`.github/workflows/ci.yml` menjalankan setiap push / PR:
+
+1. Dalam `source/`: `npm ci`, `typecheck`, `test`, `build`, dan semak bahawa
+   `index.html` + `server.mjs` di akar sama dengan hasil build.
+2. Ujian asap `server.mjs` di akar (snapshot + endpoint HTTP).
+3. `docker build` imej deploy.
