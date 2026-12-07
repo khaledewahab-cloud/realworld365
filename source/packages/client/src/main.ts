@@ -94,7 +94,7 @@ const mkT = (im: any, rx: number, ry: number, srgb: boolean) => { const t = new 
 loadImg(GRASS_C, im => { const t = mkT(im, 3, 3, true); for (const mm of [M.ground, M.lawn]) { mm.map = t; mm.bumpMap = null; mm.needsUpdate = true; } });
 loadImg(GRASS_N, im => { const t = mkT(im, 3, 3, false); for (const mm of [M.ground, M.lawn]) { mm.normalMap = t; mm.normalScale.set(1.1, 1.1); mm.needsUpdate = true; } });
 loadImg(GRASS_R, im => { const t = mkT(im, 3, 3, false); for (const mm of [M.ground, M.lawn]) { mm.roughnessMap = t; mm.needsUpdate = true; } });
-const FOL: any[] = [];
+const FOL: any[] = [], WATER: any[] = [];
 loadImg(FOLIAGE, im => { const t = mkT(im, 2, 1, true); for (const mm of [M.leafA, M.leafB, M.leafC, ...FOL]) { mm.map = t; mm.bumpMap = t; mm.bumpScale = 1.0; mm.needsUpdate = true; } M.leafA.color.set(0xffffff); M.leafB.color.set(0xd8e4c0); M.leafC.color.set(0xf0f4d8); for (const mm of FOL) mm.color.set(0xb0c0a0); });
 if (HQ) canvas.style.filter = "contrast(1.08) saturate(0.9) brightness(1.02)";
 { const v = document.createElement("div"); v.style.cssText = "position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(10,15,10,.38) 100%);z-index:1"; document.body.appendChild(v); }
@@ -136,13 +136,43 @@ bdTex.encoding = THREE.sRGBEncoding; bdTex.wrapS = THREE.MirroredRepeatWrapping;
 const bdMat = new THREE.MeshBasicMaterial({ map: bdTex, transparent: true, side: THREE.BackSide, depthWrite: false, fog: false });
 const bd = new THREE.Mesh(new THREE.CylinderGeometry(1450, 1450, 150, 96, 1, true), bdMat); bd.position.y = 38; bd.renderOrder = -5; bd.frustumCulled = false; scene.add(bd);
 // forest belt: one instanced organic canopy, every crown its own green, size and squash (was 3 × faceted blobs)
+// ---- landscape layout: a river meanders past the north edge of town, a kampung pond to the west, and laterite tracks carry every road on into the forest
+const RIVER_W = 24, riverZ = (x: number) => 312 + 34 * Math.sin(x / 95) + 14 * Math.sin(x / 37 + 1.3), POND = [-252, 98, 15];
+const nearTrack = (x: number, z: number, m: number) => GRID.some(g => (Math.abs(x - (g - C)) < m && Math.abs(z) > WORLD / 2 + 50) || (Math.abs(z - (g - C)) < m && Math.abs(x) > WORLD / 2 + 50));
+const landClear = (x: number, z: number, m = 0) => Math.abs(z - riverZ(x)) > RIVER_W / 2 + 7 + m && Math.hypot(x - POND[0], z - POND[1]) > POND[2] + 6 + m && !nearTrack(x, z, 5 + m);
 const canopyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.95 }); FOL.push(canopyMat);
 const canopyGeo = organicCanopy(isLowEnd ? 0 : 1); void lumpyCanopy;
 { const fr = rnd(777), dummy = new THREE.Object3D(), N = isLowEnd ? 1600 : 3000, im = new THREE.InstancedMesh(canopyGeo, canopyMat, N), c = new THREE.Color();
   for (let i = 0; i < N; i++) { const a = fr() * 6.283, rr = 285 + Math.pow(fr(), 1.3) * 1000, s = 3 + fr() * 5.5 + rr / 260;
-    dummy.position.set(Math.cos(a) * rr, s * 0.75 + (fr() < 0.15 ? 3 : 0), Math.sin(a) * rr); dummy.scale.set(s * (0.85 + fr() * 0.5), s * (0.7 + fr() * 0.5), s * (0.85 + fr() * 0.5)); dummy.rotation.set(0, fr() * 6.283, 0); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(Math.cos(a) * rr, s * 0.75 + (fr() < 0.15 ? 3 : 0), Math.sin(a) * rr); dummy.scale.set(s * (0.85 + fr() * 0.5), s * (0.7 + fr() * 0.5), s * (0.85 + fr() * 0.5)); if (!landClear(dummy.position.x, dummy.position.z, s * 0.6)) dummy.scale.setScalar(0); dummy.rotation.set(0, fr() * 6.283, 0); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
     c.setHex(CANOPY_GREENS[Math.floor(fr() * CANOPY_GREENS.length)]).convertSRGBToLinear().multiplyScalar(3.4 + fr() * 1.2); im.setColorAt(i, c); }
   im.frustumCulled = false; scene.add(im); }
+{ // river (dark tea-green tropical water, muddy banks), pond with reeds, laterite tracks + timber bridges where tracks cross the river
+  const ribbon = (pts: number[][], width: number, y: number, m: any, vScale: number) => { const pos: number[] = [], uv: number[] = [], idx: number[] = []; let acc = 0;
+    pts.forEach((p, i) => { const q = pts[Math.min(i + 1, pts.length - 1)], o = pts[Math.max(i - 1, 0)], dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l, w = width * (p[2] ?? 1) / 2;
+      if (i) acc += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]); pos.push(p[0] + nx * w, y, p[1] + nz * w, p[0] - nx * w, y, p[1] - nz * w); uv.push(0, acc / vScale, width / vScale, acc / vScale);
+      if (i) { const b = (i - 1) * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    if (g.attributes.normal.getY(0) < 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; } g.setIndex(idx); g.computeVertexNormals(); }
+    const o = new THREE.Mesh(g, m); o.receiveShadow = true; scene.add(o); return o; };
+  const rp: number[][] = []; for (let x = -1300; x <= 1300; x += 8) rp.push([x, riverZ(x), 1 + 0.18 * Math.sin(x / 53)]);
+  const water = new THREE.MeshStandardMaterial({ color: lin(0x2b4436), roughness: 0.1, metalness: 0.18, envMapIntensity: 0.9 }); WATER.push(water);
+  const mud = mat(0x9a8a6c, { map: tex.dirt, roughness: 1 }), bankP = rp.map(([x, z]) => [x, z, 1.25 + 0.35 * Math.sin(x / 41 + 2) + 0.2 * Math.sin(x / 13)]);
+  ribbon(bankP, RIVER_W, 0.0, mud, 6); ribbon(rp, RIVER_W, 0.05, water, 12);
+  { const [px, pz, pr] = POND, rad = (a: number, k: number) => pr * (1 + 0.2 * Math.sin(3 * a + 1) + 0.1 * Math.sin(5 * a + 2.2) + 0.05 * Math.sin(11 * a)) + k * (1 + 0.6 * Math.sin(4 * a + 0.5));
+    const blob = (k: number) => { const pos = [0, 0, 0], idx: number[] = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * 6.283; pos.push(Math.cos(a) * rad(a, k), 0, Math.sin(a) * rad(a, k)); if (i) idx.push(0, i + 1, i); }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const uv = pos.filter((_, i) => i % 3 !== 1).map(v => v / 6); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); return g; };
+    const b = new THREE.Mesh(blob(3), mud); b.position.set(px, 0.0, pz); b.receiveShadow = true; const w = new THREE.Mesh(blob(0), water); w.position.set(px, 0.05, pz); scene.add(b, w);
+    const rr = rnd(3131), reedG = new THREE.ConeGeometry(0.05, 1.6, 4); reedG.translate(0, 0.8, 0); const reeds = new THREE.InstancedMesh(reedG, mat(0x6f7f3a, { roughness: 1 }), 260), d = new THREE.Object3D();
+    for (let i = 0; i < 260; i++) { const a = rr() * 6.283, r0 = pr - 1 + rr() * 4; d.position.set(px + Math.cos(a) * r0, 0, pz + Math.sin(a) * r0); d.rotation.set((rr() - 0.5) * 0.3, 0, (rr() - 0.5) * 0.3); d.scale.setScalar(0.7 + rr() * 0.8); d.updateMatrix(); reeds.setMatrixAt(i, d.matrix); }
+    scene.add(reeds); }
+  const laterite = mat(0xa8826a, { map: tex.dirt, roughness: 1 }), plank = mat(0x7a5a3c, { map: tex.wood, roughness: 0.9 }), tr = rnd(8282);
+  for (const g of GRID) for (const sgn of [-1, 1]) for (const along of ["x", "z"]) { const pts: number[][] = []; let wob = 0;
+    for (let t = WORLD / 2 + 58; t < 1250; t += 10) { wob += (tr() - 0.5) * 0.9; wob *= 0.92; const a = sgn * t, b = g - C + wob; pts.push(along === "x" ? [a, b] : [b, a]); }
+    ribbon(pts, 3.6, 0.03, laterite, 4);
+    if (along === "z" && sgn > 0) { const x = g - C, z = riverZ(x); const br = new THREE.Group(); br.position.set(x, 0, z); scene.add(br);   // kampung timber bridge
+      addM(G.boxGeo(4.4, 0.25, RIVER_W + 10, 0), plank, 0, 0.55, 0, br); for (const sx of [-2.1, 2.1]) { addM(G.boxGeo(0.12, 0.9, RIVER_W + 10, 0), plank, sx, 0.8, 0, br, false); for (let k = -3; k <= 3; k++) addM(G.cyl(0.18, 1.2, 6), plank, sx, -0.4, k * (RIVER_W + 8) / 6, br); } } }
+}
 // ---- ground, roads, blocks (sidewalk ring + lawn), lane markings, street lamps
 const gg = new THREE.PlaneGeometry(3000, 3000); { const uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 500, uv.getY(i) * 500); }
 try { REAL = initRealism({ renderer, scene, skyMat, hemi }); } catch { REAL = null; }
@@ -371,7 +401,7 @@ const DECALS: any[] = [];
   getLots().forEach(l => { if (l.kind === "empty") return; const [x, z] = P(l.x, l.y), q = new THREE.Mesh(new THREE.PlaneGeometry(l.w + 6, l.d + 6), sh); q.rotation.x = -Math.PI / 2; q.position.set(x, BASE + 0.03, z); q.renderOrder = 2; scene.add(q); });
   // far scattered houses among the tree belt (instanced boxes + hip roofs)
   const nH = 90, bodyG = new THREE.BoxGeometry(9, 4, 7), roofG = G.hipRoofGeo(9, 7, 2.4, 0.5), bI = new THREE.InstancedMesh(bodyG, mat(0xeee6d2), nH), rI = new THREE.InstancedMesh(roofG, M.roofT, nH), o = new THREE.Object3D();
-  for (let i = 0; i < nH; i++) { const a = dr() * 6.283, rr = 270 + dr() * 420, y = 2; o.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr); o.rotation.set(0, dr() * 3.14, 0); o.scale.setScalar(0.9 + dr() * 0.6); o.updateMatrix(); bI.setMatrixAt(i, o.matrix); o.position.y = 4; o.updateMatrix(); rI.setMatrixAt(i, o.matrix); }
+  for (let i = 0; i < nH; i++) { const a = dr() * 6.283, rr = 270 + dr() * 420, y = 2; o.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr); o.rotation.set(0, dr() * 3.14, 0); o.scale.setScalar(0.9 + dr() * 0.6); if (!landClear(o.position.x, o.position.z, 6)) o.scale.setScalar(0); o.updateMatrix(); bI.setMatrixAt(i, o.matrix); o.position.y = 4; o.updateMatrix(); rI.setMatrixAt(i, o.matrix); }
   bI.frustumCulled = rI.frustumCulled = false; scene.add(bI, rI); }
 // occupied ground (houses, shops, facilities, every lot incl. future building sites) so yard greenery never grows through anything
 const OCC: number[][] = [];
@@ -770,7 +800,7 @@ const LIFE_FROM = scene.children.length;
 LIFE = initLife({ scene, M, G, P, GRID, ROAD_W, WORLD, C, BASE, mat, addM, rnd, world: () => world, getLots, setPerson, hidePerson, OFF_A, N_A, mult: () => mult, frac: () => acc, buildHouseVariant, shopLamp: SHOPLAMP, renderer, camera });
 // ---- yard greenery: shrubs, kampung trees (with trunks) and ground-cover patches in the open lawns of every block (instanced: 3 draw calls)
 collectOcc(LIFE_FROM);
-{ const gr = rnd(5150), dummy = new THREE.Object3D(), c = new THREE.Color(), free = (x: number, z: number, m: number) => !OCC.some(o => x > o[0] - m && x < o[2] + m && z > o[1] - m && z < o[3] + m);
+{ const gr = rnd(5150), dummy = new THREE.Object3D(), c = new THREE.Color(), free = (x: number, z: number, m: number) => landClear(x, z) && !OCC.some(o => x > o[0] - m && x < o[2] + m && z > o[1] - m && z < o[3] + m);
   const bush: number[][] = [], tree: number[][] = [];
   for (let i = 0; i < GRID.length - 1; i++) for (let j = 0; j < GRID.length - 1; j++) { const x0 = GRID[i] + ROAD_W / 2 + 4 - C, x1 = GRID[i + 1] - ROAD_W / 2 - 4 - C, z0 = GRID[j] + ROAD_W / 2 + 4 - C, z1 = GRID[j + 1] - ROAD_W / 2 - 4 - C;
     for (let k = 0, nb = 0, nt = 0; k < 400 && (nb < 34 || nt < 12); k++) { const clump = gr() < 0.5, x = x0 + gr() * (x1 - x0), z = z0 + gr() * (z1 - z0);
