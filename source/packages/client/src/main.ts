@@ -164,6 +164,24 @@ for (let i = 0; i < GRID.length - 1; i++) for (let j = 0; j < GRID.length - 1; j
   addM(G.boxGeo(s, 0.16, s, 3), M.pad, cx, 0, cz, scene, false); lawns[i + "," + j] = addM(G.boxGeo(s - 4.4, 0.02, s - 4.4, 6), M.lawn, cx, 0.16, cz, scene, false);
 }
 const BASE = 0.18;                                     // ground height of lots
+// ---- building detail materials: grilles/railings are single alpha-tested quads (cheap), signs glow at night
+const alphaMat = (cvs: any, c: number) => new THREE.MeshStandardMaterial({ map: G.toTex(cvs), color: lin(c), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.4 });
+M.grille = alphaMat(G.grilleCanvas(), 0x2b2d30); M.rail = alphaMat(G.railCanvas(), 0x26282b); M.gate = alphaMat(G.railCanvas(), 0x3a3226);
+M.shutter = mat(0xffffff, { map: G.toTex(G.shutterCanvas(), 1, 3), metalness: 0.5, roughness: 0.45 }); M.fascia = mat(0xf2f0ea, { roughness: 0.6 }); M.gutter = mat(0x5a5f63, { roughness: 0.5, metalness: 0.3 });
+const SIGNS: any[] = [];
+/** Railing/grille quad, base at y, tiled every `tile` metres along its length (no shadow: alpha quads would cast solid ones). */
+function railQuad(g: any, m: any, len: number, h: number, x: number, y: number, z: number, ry = 0, tile = 2) {
+  const geo = new THREE.PlaneGeometry(len, h); geo.translate(0, h / 2, 0); const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * len / tile);
+  const o = addM(geo, m, x, y, z, g, false); o.rotation.y = ry; return o;
+}
+/** Fascia boards + gutters (+ ridge cap for gables) under a roof whose eaves sit at height y. */
+function eaves(g: any, W: number, D: number, over: number, y: number, x = 0, z = 0, gable = false, fm: any = M.fascia, rh = 0) {
+  const w = W + over * 2, d = D + over * 2;
+  for (const sz of [-1, 1]) { addM(G.boxGeo(w + 0.08, 0.24, 0.06, 0, false), fm, x, y - 0.1, z + sz * d / 2, g, false); addM(G.boxGeo(w + 0.08, 0.12, 0.14, 0, false), M.gutter, x, y - 0.2, z + sz * (d / 2 + 0.1), g, false); }
+  if (!gable) for (const sx of [-1, 1]) addM(G.boxGeo(0.06, 0.24, d, 0, false), fm, x + sx * w / 2, y - 0.1, z, g, false);
+  else if (rh > 0) addM(G.boxGeo(w + 0.05, 0.14, 0.34, 0, false), M.gutter, x, y + rh - 0.02, z, g, false);
+  addM(G.cyl(0.05, y - 0.25, 6), M.gutter, x + W / 2 - 0.2, 0.25, z + D / 2 + 0.08, g, false);   // downpipe at the front corner
+}
 
 const BAKE_FROM = scene.children.length;
 // ---- town: houses, shops, empty lots (all static scenery; people/cars/sites are driven by simulation)
@@ -172,6 +190,7 @@ function rnd(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b7
 function addWindow(g: any, x: number, y: number, z: number, ry: number, w = 1.4, h = 1.2) {
   const wg = new THREE.Group(); wg.position.set(x, y, z); wg.rotation.y = ry; g.add(wg);
   addM(G.boxGeo(w + 0.2, h + 0.2, 0.1, 0, false), M.frame, 0, 0, 0.04, wg, false); addM(G.boxGeo(w, h, 0.06, 0, false), M.glass, 0, 0, 0.09, wg, false); addM(G.boxGeo(0.05, h, 0.04, 0, false), M.frame, 0, 0, 0.13, wg, false); for (const gx of [-w / 3, w / 3]) addM(G.boxGeo(0.03, h, 0.03, 0, false), M.frame, gx, 0, 0.2, wg, false); addM(G.boxGeo(w, 0.03, 0.03, 0, false), M.frame, 0, 0, 0.2, wg, false); addM(G.boxGeo(w + 0.4, 0.07, 0.22, 0, false), M.concrete, 0, -h / 2 - 0.12, 0.12, wg, false);
+  railQuad(wg, M.grille, w, h, 0, -h / 2, 0.27, 0, w);   // grill tingkap: almost every Malaysian house has them
 }
 
 // ---- house variants (research: Malaysian suburbs mix kampung stilt houses, terraces, semi-Ds, bungalows, modern boxes)
@@ -184,7 +203,7 @@ function buildHouseVariant(g: any, sty: number, w: number, d: number, h: number,
     for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) addM(G.cyl(0.17, fy - 0.5, 8), M.wood, sx * W / 2.3, 0.5, sz * D / 2.3, g);
     addM(G.boxGeo(W + 0.5, 0.24, D + 0.5, 0), M.wood, 0, fy - 0.24, 0, g);
     addM(G.boxGeo(W, 2.6, D, 0), wm, 0, fy, 0, g); addM(G.boxGeo(W + 0.1, 0.18, D + 0.1, 0), mat(0x5b4028), 0, fy + 2.4, 0, g, false);
-    addM(G.gableGeo(W, D, 3.1, 1.0), roofM, 0, fy + 2.6, 0, g);
+    addM(G.gableGeo(W, D, 3.1, 1.0), roofM, 0, fy + 2.6, 0, g); eaves(g, W, D, 1.0, fy + 2.6, 0, 0, true, M.wood, 3.1);
     addM(G.boxGeo(W * 0.62, 0.2, 2.4, 0), M.wood, -W * 0.15, fy - 0.2, D / 2 + 1.3, g); addM(G.boxGeo(W * 0.62, 0.16, 2.6, 0), M.metal, -W * 0.15, fy + 2.1, D / 2 + 1.4, g, false).rotation.x = 0.12;
     for (const px of [-W * 0.15 - W * 0.29, -W * 0.15 + W * 0.29]) for (const pz of [D / 2 + 2.3]) addM(G.cyl(0.07, 2.0, 6), M.wood, px, fy, pz, g);
     for (let k = 0; k < 5; k++) addM(G.boxGeo(1.4, 0.16, 0.4, 0), M.wood, -W * 0.15, 0.5 + (4 - k) * 0.47, D / 2 + 2.65 + k * 0.42, g);
@@ -199,17 +218,17 @@ function buildHouseVariant(g: any, sty: number, w: number, d: number, h: number,
       addM(G.boxGeo(uw - 0.3, 0.22, 1.6, 2), M.concrete, x, 0, fz + 0.9, g); addM(G.boxGeo(uw - 0.5, 0.7, 0.06, 0, false), M.steel, x, 0.95, fz + 1.6, g, false);
       addM(G.boxGeo(0.7, 0.5, 0.4, 0), M.white, x + 0.7, 0.5 + h + 1.2, fz + 0.25, g, false); addM(G.boxGeo(0.06, H, d - 0.8, 0), mat(0xb8b2a2), x + uw / 2, 0.5, 0, g, false);
       addM(G.gableGeo(uw - 0.6, 1.8, 0.9, 0.3), roofM, x, 3.1, fz + 1.2, g, false); for (const sx of [-1, 1]) addM(G.cyl(0.06, 2.6, 6), M.white, x + sx * (uw / 2 - 0.5), 0.5, fz + 1.9, g, false);
-      addM(G.boxGeo(uw - 0.4, 0.9, 0.08, 0, false), M.steel, x, 0.5, fz + 3.2, g, false); addM(G.boxGeo(0.9, 0.5, 0.9, 0), mat(0x3f7a3c), x + uw / 2 - 0.9, 0.5, fz + 2.6, g, false); }
-    addM(G.gableGeo(w, d - 1, 2.3, 0.55), roofM, 0, 0.5 + H, 0, g);
+      addM(G.boxGeo(uw - 0.4, 0.3, 0.2, 0), M.concrete, x, 0.18, fz + 3.2, g, false); railQuad(g, i === 1 ? M.gate : M.rail, uw - 0.4, 1.3, x, 0.48, fz + 3.2); addM(G.boxGeo(0.9, 0.5, 0.9, 0), mat(0x3f7a3c), x + uw / 2 - 0.9, 0.5, fz + 2.6, g, false); }
+    addM(G.gableGeo(w, d - 1, 2.3, 0.55), roofM, 0, 0.5 + H, 0, g); eaves(g, w, d - 1, 0.55, 0.5 + H, 0, 0, true, M.fascia, 2.3);
     if (r() < 0.6) { const car = G.carObj([0xcfd2d6, 0x1c3f7a, 0x222428, 0x8a1c1c][Math.floor(r() * 4)], M); car.position.set(-w / 2 + uw / 2, 0, d / 2 + 3.2); car.rotation.y = 1.5708 * (r() < 0.5 ? 1 : 0) + 0; g.add(car); }
   } else if (sty === 3) { // semi-D: mirrored pair, each half its own colour and hip roof
     const H = h + 1.6, hw = w / 2 - 0.03, fz = d / 2;
     for (const sd of [-1, 1]) { const x = sd * (w / 4 + 0.015), c = sd < 0 ? wc : pickC();
       addM(G.boxGeo(hw, H, d, 2.5), plasterMat(c), x, 0.5, 0, g); addM(G.boxGeo(hw + 0.05, 0.7, d + 0.05, 2), mat(0x8a8272, { roughness: 1 }), x, 0.5, 0, g, false);
-      addM(G.hipRoofGeo(w / 2, d, 2.5, 0.55), roofM, x, 0.5 + H, 0, g);
+      addM(G.hipRoofGeo(w / 2, d, 2.5, 0.55), roofM, x, 0.5 + H, 0, g); eaves(g, w / 2, d, 0.55, 0.5 + H, x);
       addM(G.boxGeo(1.2, 2.2, 0.1, 0, false), M.doorM, x - sd * 0.7, 1.6, fz + 0.03, g, false); addWindow(g, x + sd * 0.9, 2.1, fz + 0.01, 0, 1.0, 1.1); addWindow(g, x, 0.5 + h + 0.8, fz + 0.01, 0, 1.6, 1.1);
       addM(G.boxGeo(hw - 0.5, 0.2, 2.0, 0), M.concrete, x, 0.5 + h - 0.3, fz + 1.1, g, false); for (const sx of [-1, 1]) addM(G.cyl(0.09, h - 0.8, 8), M.white, x + sx * (hw / 2 - 0.4), 0.5, fz + 2.0, g);
-      addM(G.boxGeo(hw, 0.9, 0.16, 2), plasterMat(0xe8e2d2), x, 0, fz + 3.6, g); addM(G.boxGeo(hw - 0.4, 0.14, 1.8, 0), M.steel, x, 0.5 + h + 0.1, fz + 1.0, g, false); addM(G.boxGeo(0.9, 0.9, 0.9, 0), mat(0x3f7a3c), x - sd * (hw / 2 - 0.8), 0.5, fz + 2.8, g, false); addM(G.boxGeo(0.9, 0.9, 0.9, 0), mat(0x4a8a44), x + sd * (hw / 2 - 0.8), 0.5, fz + 2.8, g, false); addM(G.boxGeo(0.7, 0.5, 0.4, 0), M.white, x + sd * 1.8, 0.5 + h + 0.5, fz + 0.25, g, false);
+      addM(G.boxGeo(hw, 0.9, 0.16, 2), plasterMat(0xe8e2d2), x, 0, fz + 3.6, g); railQuad(g, M.rail, hw - 0.2, 0.8, x, 0.9, fz + 3.6); addM(G.boxGeo(hw - 0.4, 0.14, 1.8, 0), M.steel, x, 0.5 + h + 0.1, fz + 1.0, g, false); addM(G.boxGeo(0.9, 0.9, 0.9, 0), mat(0x3f7a3c), x - sd * (hw / 2 - 0.8), 0.5, fz + 2.8, g, false); addM(G.boxGeo(0.9, 0.9, 0.9, 0), mat(0x4a8a44), x + sd * (hw / 2 - 0.8), 0.5, fz + 2.8, g, false); addM(G.boxGeo(0.7, 0.5, 0.4, 0), M.white, x + sd * 1.8, 0.5 + h + 0.5, fz + 0.25, g, false);
       if (r() < 0.6) { const car = G.carObj([0xcfd2d6, 0x1c3f7a, 0x222428, 0x8a1c1c][Math.floor(r() * 4)], M); car.scale.setScalar(0.92); car.position.set(x, 0, fz + 6.5); car.rotation.y = Math.PI; g.add(car); } }
   } else { // modern box: flat slab roof, glass strip, timber cladding, cantilever upper floor
     const H = h + 2.2, c = wc;
@@ -219,7 +238,7 @@ function buildHouseVariant(g: any, sty: number, w: number, d: number, h: number,
     addM(G.boxGeo(w * 0.62, 1.5, 0.12, 0, false), M.glass, w * 0.1, 0.5 + H - 1.2, d / 2 + 0.55, g, false); addM(G.boxGeo(w * 0.6, 1.9, 0.12, 0, false), M.glass, w * 0.12, 2.0, d / 2 + 0.03, g, false);
     addM(G.boxGeo(1.2, 2.3, 0.1, 0, false), mat(0x2b2b2e), -w / 2 + 1.5, 1.65, d / 2 + 0.05, g, false);
     addM(G.boxGeo(w * 0.8, 0.12, 2.6, 0), mat(0x3a3d42), -w * 0.1, 3.2, d / 2 + 1.5, g, false); for (const sx of [-w * 0.45, w * 0.25]) addM(G.cyl(0.06, 2.7, 6), M.steel, sx, 0.5, d / 2 + 2.7, g);
-    addM(G.boxGeo(w + 4, 1.2, 0.2, 0), mat(0x9c9588), 0, 0, d / 2 + 3.6, g);
+    addM(G.boxGeo(w + 4, 1.2, 0.2, 0), mat(0x9c9588), 0, 0, d / 2 + 3.6, g); railQuad(g, M.rail, w + 3.8, 0.6, 0, 1.2, d / 2 + 3.6, 0, 1.5);
     if (r() < 0.7) { const car = G.carObj([0x222428, 0xe8e8e8, 0x5a5e66][Math.floor(r() * 3)], M); car.position.set(w * 0.1, 0, d / 2 + 6.2); car.rotation.y = Math.PI; g.add(car); }
   }
   const t = r() < 0.6 ? G.palmObj(1.25 + r() * 0.4, li, M) : G.treeObj(1.2 + r() * 0.6, li, M); t.position.set(w / 2 + 3.4, 0, -d / 2 + 1.2); t.rotation.y = r() * 6; g.add(t);
@@ -227,6 +246,7 @@ function buildHouseVariant(g: any, sty: number, w: number, d: number, h: number,
 const lotTreeMeshes: Record<number, any[]> = {};
 const SHOPLAMP = new THREE.MeshBasicMaterial({ color: 0x22dd55 });
 const shopNames = ["KEDAI RUNCIT", "MINI MART", "WARUNG MAKAN", "KEDAI BARANG"];
+const shopLook: [string, string, string][] = [["Barangan harian · Buka setiap hari", "#14416f", "#e0a526"], ["Runcit · Minuman sejuk · Topup", "#0f5a3a", "#e33d3d"], ["Nasi campur · Roti canai · Teh tarik", "#7a1f1f", "#f2b632"], ["Perkakasan · Elektrik · Paip", "#2b2f6b", "#35b3e8"]];
 getLots().forEach((l, li) => {
   const [x, z] = P(l.x, l.y), r = rnd(li * 131 + 7), g = new THREE.Group(); g.position.set(x, BASE, z); scene.add(g);
   if (l.kind === "empty") { g.userData.keep = true; lotTreeMeshes[li] = []; const n = 2 + (r() < 0.5 ? 1 : 0); for (let i = 0; i < n; i++) { const t = r() < 0.45 ? G.palmObj(1.25 + r() * 0.45, li * 10 + i, M) : G.treeObj(1.3 + r() * 0.6, li * 10 + i, M); t.position.set((r() - 0.5) * 18, 0, (r() - 0.5) * 14); t.rotation.y = r() * 6; g.add(t); lotTreeMeshes[li].push(t); } bakeInto(g, 0, 1e9); lotTreeMeshes[li] = [g]; return; }
@@ -238,7 +258,14 @@ getLots().forEach((l, li) => {
     addM(G.boxGeo(w - 2, 3, 0.15, 0, false), M.glass, 0, 2.0, d / 2 + 0.05, g, false); addM(G.boxGeo(w - 1.6, 3.3, 0.1, 0, false), mat(0x222a33), 0, 2.0, d / 2 + 0.0, g, false);
     for (let k = 0; k < 3; k++) { const pc = G.carObj([0xcfd2d6, 0x8a1c1c, 0x222428][k], M); pc.scale.setScalar(0.85); pc.position.set(-w / 2 + 2 + k * 3, 0, d / 2 + 4); pc.rotation.y = 1.57 + 0.1 * k; g.add(pc); }
     const awn = addM(G.boxGeo(w - 1, 0.1, 2.0, 0), mat(0xb8362e), 0, 4.1, d / 2 + 1.0, g); awn.rotation.x = 0.28;
-    const sm = new THREE.MeshStandardMaterial({ map: G.toTex(G.signCanvas(shopNames[li % shopNames.length], "#14416f")), emissive: lin(0xffffff), emissiveMap: null, emissiveIntensity: 0 }); addM(G.boxGeo(w - 3, 1.1, 0.15, 0, false), sm, 0, 5.4, d / 2 + 0.2, g, false);
+    { const [sub, bg, ac] = shopLook[li % shopLook.length], st = G.toTex(G.shopSignCanvas(shopNames[li % shopNames.length], sub, bg, ac, (w - 3) / 1.3));   // lightbox sign, lit after dark
+      const sm = new THREE.MeshStandardMaterial({ map: st, emissive: lin(0xffffff), emissiveMap: st, emissiveIntensity: 0, roughness: 0.35 }); SIGNS.push(sm);
+      addM(G.boxGeo(w - 2.8, 1.5, 0.3, 0, false), M.steel, 0, 5.4, d / 2 + 0.12, g, false); addM(G.boxGeo(w - 3, 1.3, 0.05, 0, false), sm, 0, 5.4, d / 2 + 0.3, g, false); }
+    // shopfront: aluminium mullions + transom, roller-shutter box, five-foot-way columns, parapet hiding the roof
+    for (let k = 0; k <= 5; k++) addM(G.boxGeo(0.09, 3, 0.09, 0, false), M.steel, -(w - 2) / 2 + k * (w - 2) / 5, 2.0, d / 2 + 0.16, g, false);
+    addM(G.boxGeo(w - 2, 0.09, 0.09, 0, false), M.steel, 0, 2.85, d / 2 + 0.16, g, false); addM(G.boxGeo(w - 1.4, 0.45, 0.45, 0, false), M.shutter, 0, 3.78, d / 2 + 0.22, g, false); addM(G.boxGeo(w - 1.8, 0.3, 0.04, 0, false), M.shutter, 0, 3.42, d / 2 + 0.22, g, false);
+    for (const sx of [-1, 1]) addM(G.boxGeo(0.35, 3.4, 0.35, 0), M.white, sx * (w / 2 - 0.5), 0.5, d / 2 + 1.9, g);
+    addM(G.boxGeo(w + 0.3, 1.4, 0.22, 2), plasterMat(0xf2f1ec), 0, 0.5 + h, d / 2 + 1.1, g); addM(G.boxGeo(w + 0.5, 0.12, 0.36, 0), M.concrete, 0, 1.9 + h, d / 2 + 1.1, g, false); eaves(g, w, d, 0.7, 0.5 + h, 0, 0, true, M.fascia, 2.4);
     addM(G.boxGeo(2, 1.2, 1.2, 0), M.metal, w / 2 + 1.5, 0.0, d / 2 - 1, g);   // AC / gas box
     addM(G.boxGeo(1.6, 0.28, 0.1, 0, false), SHOPLAMP, w / 2 - 2.2, 4.6, d / 2 + 0.25, g, false);   // BUKA/TUTUP lamp (green/red by clock)
     return;
@@ -249,14 +276,15 @@ getLots().forEach((l, li) => {
   addM(G.boxGeo(w, h, d, 2.5), plasterMat(wc), 0, 0.5, 0, g); addM(G.boxGeo(w + 0.08, 0.7, d + 0.08, 2), mat(0x8a8272, { roughness: 1 }), 0, 0.5, 0, g, false);
   addM(G.boxGeo(w + 1.2, 0.22, 0.5, 0), mat(0xb35a3c), 0, 0.5 + h + 0.15, d / 2 + 0.5, g, false);
   { const px = -w / 2 + 2.2 + w * 0.2; addM(G.boxGeo(3.4, 0.2, 2.2, 0), M.concrete, px, 0.5 + h - 0.5, d / 2 + 1.3, g, false); for (const s of [-1.5, 1.5]) addM(G.cyl(0.1, h - 0.9, 8), M.white, px + s, 0.5, d / 2 + 2.2, g); }
-  const roof = addM(G.hipRoofGeo(w, d, 2.6 + r() * 0.6, 0.6), M.roofT, 0, 0.5 + h, 0, g); roof.receiveShadow = false; addM(G.boxGeo(w * 0.55, 0.16, 0.3, 0), mat(0x7a3a28), 0, 0.5 + h + 2.5, 0, g, false);
+  const roof = addM(G.hipRoofGeo(w, d, 2.6 + r() * 0.6, 0.6), M.roofT, 0, 0.5 + h, 0, g); eaves(g, w, d, 0.6, 0.5 + h); roof.receiveShadow = false; addM(G.boxGeo(w * 0.55, 0.16, 0.3, 0), mat(0x7a3a28), 0, 0.5 + h + 2.5, 0, g, false);
   addM(G.boxGeo(0.7, 1.6, 0.7, 1), M.brick, (r() - 0.5) * w * 0.4, 0.5 + h + 1.0, (r() - 0.5) * 2, g);
   addWindow(g, -w / 4, 2.2, d / 2 + 0.01, 0); addWindow(g, w / 4 + 0.6, 2.2, d / 2 + 0.01, 0); addWindow(g, -w / 4, 2.2, -d / 2 - 0.01, Math.PI); addWindow(g, w / 4, 2.2, -d / 2 - 0.01, Math.PI); addWindow(g, w / 2 + 0.01, 2.2, 0, Math.PI / 2); addWindow(g, -w / 2 - 0.01, 2.2, 0, -Math.PI / 2);
   addM(G.boxGeo(1.5, 2.3, 0.1, 0, false), M.frame, -w / 2 + 2.2 + w * 0.2, 1.65, d / 2 + 0.02, g, false); addM(G.boxGeo(1.2, 2.15, 0.1, 0, false), M.doorM, -w / 2 + 2.2 + w * 0.2, 1.62, d / 2 + 0.06, g, false);
   addM(G.boxGeo(2.2, 0.25, 1.2, 2), M.concrete, -w / 2 + 2.2 + w * 0.2, 0, d / 2 + 0.7, g);
   addM(G.boxGeo(w * 0.8, 0.8, 0.55, 1), M.leafB, 0, 0, d / 2 + 2.2, g);
   { // low front wall + gate posts, water tank on stilts, AC unit, carport roof
-    const fz = d / 2 + 3.4, fw = w + 6; addM(G.boxGeo(fw, 0.9, 0.18, 2), plasterMat(0xe8e2d2), 0, 0, fz, g); for (const sx of [-fw / 2, 0, fw / 2]) addM(G.boxGeo(0.35, 1.25, 0.35, 0), M.concrete, sx, 0, fz, g);
+    const fz = d / 2 + 3.4, fw = w + 6, gw = 4.4; addM(G.boxGeo(fw - gw, 0.9, 0.18, 2), plasterMat(0xe8e2d2), gw / 2, 0, fz, g); for (const sx of [-fw / 2, -fw / 2 + gw, gw / 2, fw / 2]) addM(G.boxGeo(0.35, 1.95, 0.35, 0), M.concrete, sx, 0, fz, g);
+    railQuad(g, M.rail, fw - gw - 0.4, 0.95, gw / 2, 0.9, fz); railQuad(g, M.gate, gw - 0.4, 1.75, -fw / 2 + gw / 2, 0.1, fz + 0.12);   // pagar besi on the wall + sliding gate at the driveway
     addM(G.cyl(0.9, 1.5, 12), mat(0x2d5a8a, { roughness: 0.5 }), -w / 4, 0.5 + h + 1.6, -d / 4, g); for (const [ax, az] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) addM(G.cyl(0.06, 1.6, 6), M.steel, -w / 4 + ax, 0.5 + h, -d / 4 + az, g);
     addM(G.boxGeo(0.9, 0.6, 0.45, 0), M.white, w / 2 + 0.3, 1.2, d / 4, g);
     if (r() < 0.55) { addM(G.boxGeo(3.6, 0.15, 5.6, 0), M.metal, -w / 2 - 2.6, 2.6, d / 2 - 1.5, g, false); for (const [cx, cz] of [[-1.6, -2.6], [1.6, -2.6], [-1.6, 2.6], [1.6, 2.6]]) addM(G.cyl(0.07, 2.6, 6), M.white, -w / 2 - 2.6 + cx, 0, d / 2 - 1.5 + cz, g); } }
@@ -523,7 +551,7 @@ function updateEnv() {
   hemi.intensity = (0.34 + 0.5 * day * (1 - 0.35 * over)) * (REAL?.hasEnv ? 0.45 : 1);   // sky IBL now provides most ambient light hemi.color.copy(tmpA).lerp(new THREE.Color(0xffffff), 0.35).convertSRGBToLinear(); hemi.groundColor.set(lin(0x40503a));
   moon.position.set(sx - 80, 120, sz + 60); moon.target.position.set(sx, 0, sz); moon.intensity = clamp(0.35 - el * 1.2) * 0.9;
   renderer.toneMappingExposure = lerp(2.0, 0.95, day); REAL?.update(day, over);
-  const glow = el < 0.08 ? 1 : 0; M.glass.emissiveIntensity = glow * 0.95; M.lamp.emissiveIntensity = glow * 2.4; G.CAR_LIGHTS.head.emissiveIntensity = 0.1 + (glow || over > 0.5 ? 1 : 0) * 2.2; G.CAR_LIGHTS.tail.emissiveIntensity = 0.15 + (glow || over > 0.5 ? 1 : 0) * 1.4;
+  const glow = el < 0.08 ? 1 : 0; M.glass.emissiveIntensity = glow * 0.95; for (const sm of SIGNS) sm.emissiveIntensity = glow * 0.85; M.lamp.emissiveIntensity = glow * 2.4; G.CAR_LIGHTS.head.emissiveIntensity = 0.1 + (glow || over > 0.5 ? 1 : 0) * 2.2; G.CAR_LIGHTS.tail.emissiveIntensity = 0.15 + (glow || over > 0.5 ? 1 : 0) * 1.4;
   const wet = clamp(wxf * 1.4); M.road.roughness = lerp(0.92, 0.38, wet); M.road.color.setScalar(lerp(1, 0.7, wet)); M.ground.color.setScalar(lerp(1, 0.78, wet)); M.lawn.color.setScalar(lerp(1, 0.8, wet)); M.pad.roughness = lerp(0.9, 0.5, wet);
   const cop = clamp(0.1 + over * 0.75 + cl * 0.2) * clamp(day * 1.2 + 0.1); clouds.forEach((c: any, i: number) => { c.material.opacity = cop * (0.5 + 0.5 * ((i * 37) % 10) / 10); c.position.x += 0.04 * (1 + (i % 3)) * (1 + wxf); if (c.position.x > 1100) c.position.x = -1100; c.material.color.setScalar(lerp(1, 0.55, over) * clamp(day + 0.2)); });
   rain.visible = wxf > 0.04; (rain.material as any).opacity = 0.18 + wxf * 0.45;
