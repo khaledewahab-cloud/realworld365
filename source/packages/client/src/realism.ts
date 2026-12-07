@@ -87,3 +87,26 @@ export function lumpyCanopy(detail: number) {
   }
   g.computeVertexNormals(); return g;
 }
+
+/** Organic tree canopy: 5 overlapping leaf "lobes" with smooth normals and a light-top/dark-underside vertex shade.
+ *  Replaces the faceted icosahedron blobs that read as polygon rocks from above. Unit size (~2 m across), base near y=-0.3. */
+export function organicCanopy(detail: number) {
+  const lobes = [[0, 0.12, 0, 1], [0.55, -0.05, 0.12, 0.7], [-0.52, 0, 0.18, 0.72], [0.08, 0, -0.56, 0.68], [-0.08, 0.48, -0.06, 0.62], [0.3, 0.3, 0.35, 0.55]];
+  const pos: number[] = [], nor: number[] = [], col: number[] = [], uv: number[] = [], idx: number[] = []; let off = 0; const d = new THREE.Vector3();
+  lobes.forEach(([cx, cy, cz, r], li) => {
+    const g = new THREE.SphereGeometry(1, 9 + detail * 4, 6 + detail * 3), p = g.attributes.position, u = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      d.set(p.getX(i), p.getY(i), p.getZ(i)).normalize();
+      const f = 1 + 0.16 * Math.sin(d.x * 5.3 + li * 1.7) * Math.sin(d.y * 4.1 + li) * Math.sin(d.z * 5.7 + li * 2.3) + 0.07 * Math.sin(d.x * 13 + d.z * 11 + li);
+      let x = cx + d.x * r * f, y = cy + d.y * r * f * 0.82, z = cz + d.z * r * f; if (y < -0.3) y = -0.3 + (y + 0.3) * 0.25;
+      pos.push(x, y, z); nor.push(d.x, d.y, d.z);
+      const t = Math.min(1, Math.max(0, (y + 0.35) / 1.3)), s = 0.62 + 0.5 * t; col.push(s, s, s * 0.9);
+      uv.push(u.getX(i) * 3, u.getY(i) * 2);
+    }
+    const ix = g.index!; for (let i = 0; i < ix.count; i++) idx.push(ix.getX(i) + off); off += p.count;
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeBoundingSphere(); return g;
+}
+/** Tropical greens (rain-forest mix: dark rubber/durian, mid kampung trees, a few yellow-green and bronze crowns). */
+export const CANOPY_GREENS = [0x2a4a1e, 0x34582a, 0x3f6a2c, 0x4d7432, 0x2f5530, 0x5f7a34, 0x6e7f3a, 0x46603a, 0x3a5e3a, 0x7a7a3e];

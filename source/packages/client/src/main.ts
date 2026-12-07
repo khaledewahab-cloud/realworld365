@@ -8,7 +8,7 @@ import { bakeInto } from "./bake";
 import { initReport } from "./report";
 import { loadManifest, loadModel, creditsText } from "./models";
 import { placeProps, type PropSpot } from "./props";
-import { initRealism, grassMacro, lumpyCanopy, isLowEnd } from "./realism";
+import { initRealism, grassMacro, lumpyCanopy, organicCanopy, CANOPY_GREENS, isLowEnd } from "./realism";
 import { GRASS_C, GRASS_N, GRASS_R, FOLIAGE } from "./photo";
 declare const THREE: any;
 
@@ -57,7 +57,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xaec9d8, 400, 2600);
 const camera = new THREE.PerspectiveCamera(48, 1, 0.2, 4000);
 const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x4a5a3a, 0.6); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff1d8, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(HQ ? 4096 : isLowEnd ? 1024 : 2048, HQ ? 4096 : isLowEnd ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+const sun = new THREE.DirectionalLight(0xfff1d8, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(HQ ? 4096 : isLowEnd ? 1024 : 2048, HQ ? 4096 : isLowEnd ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06;
 const sc = sun.shadow.camera; sc.left = -80; sc.right = 80; sc.top = 80; sc.bottom = -80; sc.near = 1; sc.far = 600; scene.add(sun, sun.target);
 const moon = new THREE.DirectionalLight(0x6f86c8, 0.0); scene.add(moon);
 const P = (x: number, y: number) => [x - C, y - C] as const;
@@ -79,7 +79,11 @@ const M: any = {
   lamp: new THREE.MeshStandardMaterial({ color: lin(0xfff2cf), emissive: lin(0xffe2a0), emissiveIntensity: 0 }),
   bark: mat(0x4a3523), leafCard: new THREE.MeshStandardMaterial({ map: G.toTex(G.clusterCanvas()), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1 }), frond: new THREE.MeshStandardMaterial({ color: 0x9fb888, map: G.toTex(G.frondCanvas()), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 }), leafA: mat(0x3d6b2a, { roughness: 1 }), leafB: mat(0x2f5a22, { roughness: 1 }), leafC: mat(0x557f31, { roughness: 1 }), paper: mat(0xd8d0bc), hat: mat(0xffffff),
 };
-grassMacro(M.ground); grassMacro(M.lawn); M.winMat = M.glass; const winMat = M.glass;
+grassMacro(M.ground); grassMacro(M.lawn);
+// roof variety: terracotta, dark clay, brown, charcoal, slate-blue tiles + plain, bluish and weathered zinc (same textures, different paint)
+const ROOFT = [M.roofT, ...[0xc98a74, 0x9c7a6a, 0x8f8f92, 0x8ea2b4, 0xd9a07c].map(c => { const m = M.roofT.clone(); m.color.set(c); return m; })];
+const ROOFZ = [M.metal, ...[0xb8c7d2, 0xc9a58a, 0x9fb0a0].map(c => { const m = M.metal.clone(); m.color.set(c); return m; })];
+const roofFor = (li: number, tile: boolean) => { const q = rnd(li * 53 + 11)(); return tile ? ROOFT[Math.floor(q * ROOFT.length)] : ROOFZ[Math.floor(q * ROOFZ.length)]; }; M.winMat = M.glass; const winMat = M.glass;
 const clipPlane = (c = 0) => new THREE.Plane(new THREE.Vector3(0, -1, 0), c);
 const clipMat = (m: any, pl: any) => { const c = m.clone(); c.clippingPlanes = [pl]; c.clipShadows = true; return c; };
 
@@ -107,11 +111,11 @@ function phPBR(id: string, base: any, getMats: () => any[], rep: number) {
 }
 let skyLoaded = false; let hqDone = false;
 const loadHQ = () => { if (hqDone) return; hqDone = true;
-phPBR("clay_roof_tiles_03", tex.roof, () => { M.roofT.color.set(0xffe6d8); return [M.roofT]; }, 1);
+phPBR("clay_roof_tiles_03", tex.roof, () => { M.roofT.color.set(0xffe6d8); return ROOFT; }, 1);
 phPBR("plastered_wall_04", tex.plaster, () => Object.values(plasterCache), 1);
 phPBR("asphalt_02", tex.asphalt, () => [M.road], 2);
 phPBR("concrete_floor_worn_001", tex.sidewalk, () => [M.pad], 2);
-phPBR("corrugated_iron", tex.metal, () => [M.metal], 2);
+phPBR("corrugated_iron", tex.metal, () => ROOFZ, 2);
 loadImg("https://cdn.polyhaven.com/asset_img/primary/kloofendal_48d_partly_cloudy_puresky.png?width=2048", im => { const t = new THREE.Texture(im); t.wrapS = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; skyMat.uniforms.skyT.value = t; skyLoaded = true; }, true);
 }; if (HQ) loadHQ();
 // ---- sky dome, stars, clouds
@@ -131,8 +135,14 @@ const bdTex = new THREE.Texture(); { const im = new Image(); im.onload = () => {
 bdTex.encoding = THREE.sRGBEncoding; bdTex.wrapS = THREE.MirroredRepeatWrapping; bdTex.repeat.set(3, 1); bdTex.anisotropy = 8;
 const bdMat = new THREE.MeshBasicMaterial({ map: bdTex, transparent: true, side: THREE.BackSide, depthWrite: false, fog: false });
 const bd = new THREE.Mesh(new THREE.CylinderGeometry(1450, 1450, 150, 96, 1, true), bdMat); bd.position.y = 38; bd.renderOrder = -5; bd.frustumCulled = false; scene.add(bd);
-{ const fr = rnd(777), cols = [mat(0x24401b, { roughness: 1 }), mat(0x2f5022, { roughness: 1 }), mat(0x3b5d27, { roughness: 1 })], geo = lumpyCanopy(isLowEnd ? 0 : 1), dummy = new THREE.Object3D();
-  cols.forEach(cm => { FOL.push(cm); const N = 1000, im = new THREE.InstancedMesh(geo, cm, N); for (let i = 0; i < N; i++) { const a = fr() * 6.283, rr = 290 + Math.pow(fr(), 1.4) * 1000, s = 3 + fr() * 6 + rr / 250; dummy.position.set(Math.cos(a) * rr, s * 0.7 + (fr() < 0.12 ? 3 : 0), Math.sin(a) * rr); dummy.scale.set(s * (0.9 + fr() * 0.5), s * (0.7 + fr() * 0.5), s * (0.9 + fr() * 0.5)); dummy.rotation.y = fr() * 6; dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); } im.frustumCulled = false; scene.add(im); }); }
+// forest belt: one instanced organic canopy, every crown its own green, size and squash (was 3 × faceted blobs)
+const canopyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.95 }); FOL.push(canopyMat);
+const canopyGeo = organicCanopy(isLowEnd ? 0 : 1); void lumpyCanopy;
+{ const fr = rnd(777), dummy = new THREE.Object3D(), N = isLowEnd ? 1600 : 3000, im = new THREE.InstancedMesh(canopyGeo, canopyMat, N), c = new THREE.Color();
+  for (let i = 0; i < N; i++) { const a = fr() * 6.283, rr = 285 + Math.pow(fr(), 1.3) * 1000, s = 3 + fr() * 5.5 + rr / 260;
+    dummy.position.set(Math.cos(a) * rr, s * 0.75 + (fr() < 0.15 ? 3 : 0), Math.sin(a) * rr); dummy.scale.set(s * (0.85 + fr() * 0.5), s * (0.7 + fr() * 0.5), s * (0.85 + fr() * 0.5)); dummy.rotation.set(0, fr() * 6.283, 0); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
+    c.setHex(CANOPY_GREENS[Math.floor(fr() * CANOPY_GREENS.length)]).convertSRGBToLinear().multiplyScalar(3.4 + fr() * 1.2); im.setColorAt(i, c); }
+  im.frustumCulled = false; scene.add(im); }
 // ---- ground, roads, blocks (sidewalk ring + lawn), lane markings, street lamps
 const gg = new THREE.PlaneGeometry(3000, 3000); { const uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 500, uv.getY(i) * 500); }
 try { REAL = initRealism({ renderer, scene, skyMat, hemi }); } catch { REAL = null; }
@@ -217,7 +227,7 @@ function addWindow(g: any, x: number, y: number, z: number, ry: number, w = 1.4,
 const PASTV = [0xf1e6c8, 0xdfe9d9, 0xa9d6c2, 0xbfdaea, 0xf5d9c4, 0xeae4d6, 0xf3efe0, 0xc9e2c4, 0xf0c9b8, 0xd7d0e6];
 const woodTint = (c: number) => mat(c, { map: tex.wood, roughness: 0.9 });
 function buildHouseVariant(g: any, sty: number, w: number, d: number, h: number, r: () => number, wc: number, li: number) {
-  const roofM = r() < 0.55 ? M.roofT : M.metal, pickC = () => PASTV[Math.floor(r() * PASTV.length)];
+  const roofM = roofFor(li, r() < 0.55), pickC = () => PASTV[Math.floor(r() * PASTV.length)];
   if (sty === 1) { // rumah kampung: stilts, timber walls, steep gable, serambi + steps
     const W = w - 2.5, D = d - 2.4, fy = 2.9, wm = woodTint([0xc9a66b, 0xa98a5a, 0xd8c08f][Math.floor(r() * 3)]);
     for (const sx of [-1, 0, 1]) for (const sz of [-1, 1]) addM(G.cyl(0.17, fy - 0.5, 8), M.wood, sx * W / 2.3, 0.5, sz * D / 2.3, g);
@@ -296,7 +306,7 @@ getLots().forEach((l, li) => {
   addM(G.boxGeo(w, h, d, 2.5), plasterMat(wc), 0, 0.5, 0, g); addM(G.boxGeo(w + 0.08, 0.7, d + 0.08, 2), mat(0x8a8272, { roughness: 1 }), 0, 0.5, 0, g, false);
   addM(G.boxGeo(w + 1.2, 0.22, 0.5, 0), mat(0xb35a3c), 0, 0.5 + h + 0.15, d / 2 + 0.5, g, false);
   { const px = -w / 2 + 2.2 + w * 0.2; addM(G.boxGeo(3.4, 0.2, 2.2, 0), M.concrete, px, 0.5 + h - 0.5, d / 2 + 1.3, g, false); for (const s of [-1.5, 1.5]) addM(G.cyl(0.1, h - 0.9, 8), M.white, px + s, 0.5, d / 2 + 2.2, g); }
-  const roof = addM(G.hipRoofGeo(w, d, 2.6 + r() * 0.6, 0.6), M.roofT, 0, 0.5 + h, 0, g); eaves(g, w, d, 0.6, 0.5 + h); roof.receiveShadow = false; addM(G.boxGeo(w * 0.55, 0.16, 0.3, 0), mat(0x7a3a28), 0, 0.5 + h + 2.5, 0, g, false);
+  const roof = addM(G.hipRoofGeo(w, d, 2.6 + r() * 0.6, 0.6), roofFor(li, true), 0, 0.5 + h, 0, g); eaves(g, w, d, 0.6, 0.5 + h); roof.receiveShadow = false; addM(G.boxGeo(w * 0.55, 0.16, 0.3, 0), mat(0x7a3a28), 0, 0.5 + h + 2.5, 0, g, false);
   addM(G.boxGeo(0.7, 1.6, 0.7, 1), M.brick, (r() - 0.5) * w * 0.4, 0.5 + h + 1.0, (r() - 0.5) * 2, g);
   addWindow(g, -w / 4, 2.2, d / 2 + 0.01, 0); addWindow(g, w / 4 + 0.6, 2.2, d / 2 + 0.01, 0); addWindow(g, -w / 4, 2.2, -d / 2 - 0.01, Math.PI); addWindow(g, w / 4, 2.2, -d / 2 - 0.01, Math.PI); addWindow(g, w / 2 + 0.01, 2.2, 0, Math.PI / 2); addWindow(g, -w / 2 - 0.01, 2.2, 0, -Math.PI / 2);
   addM(G.boxGeo(1.5, 2.3, 0.1, 0, false), M.frame, -w / 2 + 2.2 + w * 0.2, 1.65, d / 2 + 0.02, g, false); addM(G.boxGeo(1.2, 2.15, 0.1, 0, false), M.doorM, -w / 2 + 2.2 + w * 0.2, 1.62, d / 2 + 0.06, g, false);
@@ -363,6 +373,11 @@ const DECALS: any[] = [];
   const nH = 90, bodyG = new THREE.BoxGeometry(9, 4, 7), roofG = G.hipRoofGeo(9, 7, 2.4, 0.5), bI = new THREE.InstancedMesh(bodyG, mat(0xeee6d2), nH), rI = new THREE.InstancedMesh(roofG, M.roofT, nH), o = new THREE.Object3D();
   for (let i = 0; i < nH; i++) { const a = dr() * 6.283, rr = 270 + dr() * 420, y = 2; o.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr); o.rotation.set(0, dr() * 3.14, 0); o.scale.setScalar(0.9 + dr() * 0.6); o.updateMatrix(); bI.setMatrixAt(i, o.matrix); o.position.y = 4; o.updateMatrix(); rI.setMatrixAt(i, o.matrix); }
   bI.frustumCulled = rI.frustumCulled = false; scene.add(bI, rI); }
+// occupied ground (houses, shops, facilities, every lot incl. future building sites) so yard greenery never grows through anything
+const OCC: number[][] = [];
+function collectOcc(from: number) { const b = new THREE.Box3(); for (const o of scene.children.slice(from)) { if (o.isInstancedMesh || o.isLight || o.isSprite) continue; b.setFromObject(o); if (b.isEmpty()) continue;
+  const ex = b.max.x - b.min.x, ez = b.max.z - b.min.z; if (b.max.y - b.min.y < 0.3 || Math.max(ex, ez) > 70) continue; OCC.push([b.min.x - 1.5, b.min.z - 1.5, b.max.x + 1.5, b.max.z + 1.5]); } }
+collectOcc(BAKE_FROM); getLots().forEach(l => { const [x, z] = P(l.x, l.y); OCC.push([x - l.w / 2 - 6, z - l.d / 2 - 5, x + l.w / 2 + 6, z + l.d / 2 + 9]); });
 { const r = bakeInto(scene, BAKE_FROM, isLowEnd ? 1e9 : 200); console.log("[bake]", r.merged, "meshes ->", r.chunks, "chunks"); }
 // ------------------------------------------------------------------ construction sites (stages DERIVED from simulation state: R06)
 const W = 14, D = 10, FH = 3.2, H = FH * 2, MAXS = 40;
@@ -552,11 +567,13 @@ function updateCamera(dt: number) {
   else if (camMode === "drone") { droneA += dt * 0.05; const r = 230, hgt = 120 + Math.sin(droneA * 1.7) * 25; camera.position.set(Math.cos(droneA) * r, hgt, Math.sin(droneA) * r); camera.lookAt(0, 0, 0); camera.fov = 52; }
   else if (camMode === "cctv") { camera.position.set(cx - 30, 8, cz - 24); camera.lookAt(cx, 3, cz); camera.fov = 62; }
   else { const w = crew[fpIdx]; const [x, z] = P(w.x, w.y); const a = heading[OFF_W + ss.id % 1 * 0 + fpIdx] || 0; camera.position.set(x, 1.68 + BASE, z); camera.lookAt(x + Math.cos(a) * 10 + Math.sin(th) * 4, 1.55 + BASE, z + Math.sin(a) * 10); camera.fov = 70; }
+  camera.near = clamp(camera.position.y * 0.02, 0.2, 6);   // depth precision: far views used to make grass and concrete flicker into pale striped wedges
   camera.updateProjectionMatrix(); sky.position.copy(camera.position);
 }
 
 // ------------------------------------------------------------------ day / night + weather (sun position, sky, exposure, wet ground)
 const cNight = new THREE.Color(0x050a18), cNightH = new THREE.Color(0x101a30), cDayT = new THREE.Color(0x2f6fc2), cDayH = new THREE.Color(0xbcd6ea), cDuskH = new THREE.Color(0xf29a62), cDuskT = new THREE.Color(0x4a5f96), cGrey = new THREE.Color(0x8d959e), cGreyH = new THREE.Color(0xa7aeb6), tmpA = new THREE.Color(), tmpB = new THREE.Color();
+const sunDir = new THREE.Vector3();
 function updateEnv() {
   const m = world.clock.minuteOfDay, a = (m - 360) / 720 * Math.PI, el = Math.sin(a), wxf = world.weather.intensity, cl = world.weather.cond === Wx.Cloudy ? 0.35 : 0, over = clamp(wxf * 0.9 + cl);
   const day = clamp(el * 2.5 + 0.1), dusk = clamp(1 - Math.abs(el) * 4.5) * (el > -0.25 ? 1 : 0);
@@ -564,7 +581,10 @@ function updateEnv() {
   skyMat.uniforms.top.value.copy(tmpA); skyMat.uniforms.hor.value.copy(tmpB); skyMat.uniforms.night.value = clamp(1 - day * 2) * (1 - over); skyMat.uniforms.haze.value = over; skyMat.uniforms.skyM.value = skyLoaded ? clamp(day * 1.5 - 0.25) * (1 - over) : 0;
   skyMat.uniforms.sunDir.value.set(Math.cos(a) * 0.9, el, 0.3).normalize(); skyMat.uniforms.sunCol.value.setHSL(0.09, 0.9, 0.45 + 0.1 * (1 - dusk)).multiplyScalar(clamp(el * 4 + 0.3) * (1 - over));
   scene.fog.color.copy(tmpB).convertSRGBToLinear(); scene.fog.far = lerp(2300, 400, over) * (1 - 0.35 * dusk); scene.fog.near = lerp(420, 40, over);   // aerial perspective: distant land fades into haze
-  sun.position.set(sx + Math.cos(a) * 170, Math.max(10, Math.sin(a) * 170 + 12), sz + 60); sun.target.position.set(...(() => { const s = selSite(); const [x, z] = P(s.lot.x, s.lot.y); return [x, 0, z] as [number, number, number]; })());
+  { // the sun (and its shadow box) follows what the camera looks at; elevation is floored at ~25° so low sun never smears endless striped shadow wedges
+    const fx = tgt.x, fz = tgt.z, half = clamp(dist * 0.75, 50, 260) / 1, d = sunDir.set(Math.cos(a) * 0.9, Math.max(el, 0.42), 0.35).normalize();
+    sun.target.position.set(fx, 0, fz); sun.position.set(fx + d.x * 300, d.y * 300, fz + d.z * 300);
+    if (Math.abs(sc.right - half) > 4) { sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.far = 800; sc.updateProjectionMatrix(); } }
   sun.intensity = clamp(el * 1.8) * 2.6 * (1 - 0.72 * over); sun.color.setHSL(0.095, 0.55 + dusk * 0.4, 0.9 - dusk * 0.18);
   glowMat.opacity = clamp(1 - day * 2.2) * (1 - 0.4 * over);
   bdMat.color.setScalar(lerp(0.12, 0.92, day) * (1 - 0.3 * over));
@@ -746,7 +766,27 @@ function updateUI() {
   const tb = document.createElement("button"); tb.id = "top90"; tb.textContent = "🛰 Atas 90°"; tb.title = "Pandangan dron tegak dari atas (utara di atas)";
   tb.onclick = () => { camMode = "aerial"; th = 0; ph = 1.565; dist = 330; tgt.set(0, 0, 0); refreshUI(); }; document.getElementById("top")?.appendChild(tb);
 }
+const LIFE_FROM = scene.children.length;
 LIFE = initLife({ scene, M, G, P, GRID, ROAD_W, WORLD, C, BASE, mat, addM, rnd, world: () => world, getLots, setPerson, hidePerson, OFF_A, N_A, mult: () => mult, frac: () => acc, buildHouseVariant, shopLamp: SHOPLAMP, renderer, camera });
+// ---- yard greenery: shrubs, kampung trees (with trunks) and ground-cover patches in the open lawns of every block (instanced: 3 draw calls)
+collectOcc(LIFE_FROM);
+{ const gr = rnd(5150), dummy = new THREE.Object3D(), c = new THREE.Color(), free = (x: number, z: number, m: number) => !OCC.some(o => x > o[0] - m && x < o[2] + m && z > o[1] - m && z < o[3] + m);
+  const bush: number[][] = [], tree: number[][] = [];
+  for (let i = 0; i < GRID.length - 1; i++) for (let j = 0; j < GRID.length - 1; j++) { const x0 = GRID[i] + ROAD_W / 2 + 4 - C, x1 = GRID[i + 1] - ROAD_W / 2 - 4 - C, z0 = GRID[j] + ROAD_W / 2 + 4 - C, z1 = GRID[j + 1] - ROAD_W / 2 - 4 - C;
+    for (let k = 0, nb = 0, nt = 0; k < 400 && (nb < 34 || nt < 12); k++) { const clump = gr() < 0.5, x = x0 + gr() * (x1 - x0), z = z0 + gr() * (z1 - z0);
+      if (nt < 12 && !clump) { if (free(x, z, 3)) { tree.push([x, z, 0.9 + gr() * 0.9]); nt++; } }
+      else if (nb < 34 && free(x, z, 1)) { const n = 1 + Math.floor(gr() * 3); for (let q = 0; q < n; q++) bush.push([x + (gr() - 0.5) * 3, z + (gr() - 0.5) * 3, 0.6 + gr() * 0.9]); nb++; } } }
+  // town edge -> forest: scattered trees and thickets thinning out into the belt (no more bare grass ring), roads kept clear
+  for (let k = 0, n = 0; k < 4000 && n < (isLowEnd ? 260 : 520); k++) { const a = gr() * 6.283, rr = WORLD / 2 + 6 + Math.pow(gr(), 0.8) * 95, x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+    if (GRID.some(g => Math.abs(x - (g - C)) < ROAD_W / 2 + 4 || Math.abs(z - (g - C)) < ROAD_W / 2 + 4) || !free(x, z, 2)) continue; n++;
+    if (gr() < 0.55) tree.push([x, z, 0.9 + gr() * 1.1]); else for (let q = 0; q < 3; q++) bush.push([x + (gr() - 0.5) * 4, z + (gr() - 0.5) * 4, 0.7 + gr() * 1.0]); }
+  const put = (geo: any, m: any, list: number[][], f: (d: any, e: number[]) => void, col: boolean, shadow: boolean) => { const im = new THREE.InstancedMesh(geo, m, list.length);
+    list.forEach((e, k) => { f(dummy, e); dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix); if (col) im.setColorAt(k, c.setHex(CANOPY_GREENS[Math.floor(gr() * CANOPY_GREENS.length)]).convertSRGBToLinear().multiplyScalar(3.6 + gr() * 1.2)); });
+    im.castShadow = shadow; im.receiveShadow = true; scene.add(im); };
+  put(canopyGeo, canopyMat, bush, (d, [x, z, s]) => { d.position.set(x, BASE + s * 0.3, z); d.scale.set(s * 1.1, s * 0.75, s); d.rotation.set(0, gr() * 6.28, 0); }, true, !isLowEnd);
+  put(canopyGeo, canopyMat, tree, (d, [x, z, s]) => { d.position.set(x, BASE + 3.4 * s + 1.2, z); d.scale.set(2.6 * s, 2.2 * s, 2.6 * s); d.rotation.set(0, gr() * 6.28, 0); }, true, true);
+  put(G.cyl(0.18, 1, 6), M.bark, tree, (d, [x, z, s]) => { d.position.set(x, BASE, z); d.scale.set(s, 3.6 * s + 0.6, s); d.rotation.set(0, 0, 0); }, false, true);
+  console.log("[green]", bush.length, "pokok renek,", tree.length, "pokok"); }
 
 STUDIO = initStudio({ seed: () => seed, world: () => world, P, getLots, SITE, setSpeed, resize: () => resize(), canvas, camera, renderer, view: (t: number, p: number, d: number, x: number, z: number) => { camMode = "aerial"; th = t; ph = p; dist = d; tgt.set(x, 2, z); } });
 // ------------------------------------------------------------------ dasar & peristiwa, ikut orang, berita bandar
