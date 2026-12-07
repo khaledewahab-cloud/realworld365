@@ -2,6 +2,7 @@
 // Realistic-look helpers: procedural PBR textures (no external images), geometry builders. Pure rendering — never touches sim state.
 declare const THREE: any;
 import { realCar, type BodyKind } from "./car3d";
+import { realPalm } from "./palm3d";
 
 function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const cv = (w: number, h = w) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
@@ -136,6 +137,7 @@ export function treeObj(s: number, seed: number, M: any) {
   return g;
 }
 export function palmObj(s: number, seed: number, M: any) {
+  if (carReal) { const p = realPalm(s, seed, M); SWAY.push({ o: p.top, p: (seed % 628) / 100, a: 0.02 }); return p.g; }
   const r = rng(seed), g = new THREE.Group(), lean = (r() - 0.5) * 0.5, ld = r() * 6.28;
   let px = 0, pz = 0;
   for (let i = 0; i < 6; i++) {
