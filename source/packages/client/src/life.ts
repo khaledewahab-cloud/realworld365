@@ -17,7 +17,7 @@ export function initLife(X: any) {
   // ------------------------------------------------------------------ flash flood (visual only; roads fill when heavy rain persists)
   const floodMat = new THREE.MeshStandardMaterial({ color: 0x7a6a4a, roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 });
   const floodMeshes: any[] = [];
-  for (const gv of GRID) for (const horiz of [true, false]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, ROAD_W + 1.5), floodMat); m.rotation.x = -Math.PI / 2; if (!horiz) m.rotation.z = Math.PI / 2; m.position.set(horiz ? 0 : gv - C, 0.12, horiz ? gv - C : 0); m.renderOrder = 3; m.visible = false; m.userData.keep = true; scene.add(m); floodMeshes.push(m); }
+  for (const gv of GRID) for (const horiz of [true, false]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, ROAD_W + 1.5, 160, 1), floodMat); m.userData.bendVerts = true; m.rotation.x = -Math.PI / 2; if (!horiz) m.rotation.z = Math.PI / 2; m.position.set(horiz ? 0 : gv - C, 0.12, horiz ? gv - C : 0); m.renderOrder = 3; m.visible = false; m.userData.keep = true; scene.add(m); floodMeshes.push(m); }
   let lastTick = 0;
 
   // ------------------------------------------------------------------ traffic lights, bus stops, buses

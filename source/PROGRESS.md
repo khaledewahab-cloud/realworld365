@@ -92,3 +92,4 @@ Dompet penduduk (RM100 awal, gaji RM0.15/min bekerja), kedai (stok, harga 8–18
 - Phase 17: auto story generator (story.ts) from real daily sim events in casual Malaysian Malay, title cards, AI prompt export; studio people walk (> Nama jalan ke ...)
 - Phase 18: top-down 90° drone view button, 4K photo export, ground blotch decals fade in top-down
 - Fasa 19: 📷 Foto muat tekstur fotoscan (HQ) atas permintaan + bayang 4096 semasa tangkap, kekal ringan semasa main
+- Fasa 20 (PR 19): landskap organik paparan sahaja (client/src/terrain.ts): jalan grid dibengkokkan jadi lengkung, bukit di luar pekan, lembah sungai, pantai timur berpasir + laut. Simulasi & hash tidak berubah; bend W()/unW() hanya untuk lukisan, klik dipetakan balik dengan unW.
