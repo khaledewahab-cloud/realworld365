@@ -604,9 +604,12 @@ function updateCamera(dt: number) {
 // ------------------------------------------------------------------ day / night + weather (sun position, sky, exposure, wet ground)
 const cNight = new THREE.Color(0x050a18), cNightH = new THREE.Color(0x101a30), cDayT = new THREE.Color(0x2f6fc2), cDayH = new THREE.Color(0xbcd6ea), cDuskH = new THREE.Color(0xf29a62), cDuskT = new THREE.Color(0x4a5f96), cGrey = new THREE.Color(0x8d959e), cGreyH = new THREE.Color(0xa7aeb6), tmpA = new THREE.Color(), tmpB = new THREE.Color();
 const sunDir = new THREE.Vector3();
+// ---- "Suasana" (display only): a viewer can pick golden hour / night / rain without touching the simulation's own clock or weather
+const VIS = { min: -1, cond: -1, wx: 0, grade: 0 };   // grade: 1 golden hour, 2 lamp-lit night
+const vMin = () => VIS.min >= 0 ? VIS.min : world.clock.minuteOfDay, vCond = () => VIS.cond >= 0 ? VIS.cond : world.weather.cond, vWx = () => VIS.cond >= 0 ? VIS.wx : world.weather.intensity;
 function updateEnv() {
-  const m = world.clock.minuteOfDay, a = (m - 360) / 720 * Math.PI, el = Math.sin(a), wxf = world.weather.intensity, cl = world.weather.cond === Wx.Cloudy ? 0.35 : 0, over = clamp(wxf * 0.9 + cl);
-  const day = clamp(el * 2.5 + 0.1), dusk = clamp(1 - Math.abs(el) * 4.5) * (el > -0.25 ? 1 : 0);
+  const m = vMin(), a = (m - 360) / 720 * Math.PI, el = Math.sin(a), wxf = vWx(), cl = vCond() === Wx.Cloudy ? 0.35 : 0, over = clamp(wxf * 0.9 + cl);
+  const day = clamp(el * 2.5 + 0.1), dusk = VIS.grade === 1 ? 0.92 : clamp(1 - Math.abs(el) * 4.5) * (el > -0.25 ? 1 : 0);   // golden-hour mood holds the warm dusk grade
   tmpA.copy(cNight).lerp(cDayT, day).lerp(cDuskT, dusk * 0.6).lerp(cGrey, over); tmpB.copy(cNightH).lerp(cDayH, day).lerp(cDuskH, dusk * 0.75).lerp(cGreyH, over);
   skyMat.uniforms.top.value.copy(tmpA); skyMat.uniforms.hor.value.copy(tmpB); skyMat.uniforms.night.value = clamp(1 - day * 2) * (1 - over); skyMat.uniforms.haze.value = over; skyMat.uniforms.skyM.value = skyLoaded ? clamp(day * 1.5 - 0.25) * (1 - over) : 0;
   skyMat.uniforms.sunDir.value.set(Math.cos(a) * 0.9, el, 0.3).normalize(); skyMat.uniforms.sunCol.value.setHSL(0.09, 0.9, 0.45 + 0.1 * (1 - dusk)).multiplyScalar(clamp(el * 4 + 0.3) * (1 - over));
@@ -615,12 +618,13 @@ function updateEnv() {
     const fx = tgt.x, fz = tgt.z, half = clamp(dist * 0.75, 50, 260) / 1, d = sunDir.set(Math.cos(a) * 0.9, Math.max(el, 0.42), 0.35).normalize();
     sun.target.position.set(fx, 0, fz); sun.position.set(fx + d.x * 300, d.y * 300, fz + d.z * 300);
     if (Math.abs(sc.right - half) > 4) { sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.far = 800; sc.updateProjectionMatrix(); } }
-  sun.intensity = clamp(el * 1.8) * 2.6 * (1 - 0.72 * over); sun.color.setHSL(0.095, 0.55 + dusk * 0.4, 0.9 - dusk * 0.18);
+  sun.intensity = clamp(el * 1.8) * 2.6 * (1 - 0.72 * over) * (VIS.grade === 1 ? 1.4 : 1); sun.color.setHSL(0.095, 0.55 + dusk * 0.4, 0.9 - dusk * 0.18);
   glowMat.opacity = clamp(1 - day * 2.2) * (1 - 0.4 * over);
   bdMat.color.setScalar(lerp(0.12, 0.92, day) * (1 - 0.3 * over));
   hemi.intensity = (0.34 + 0.5 * day * (1 - 0.35 * over)) * (REAL?.hasEnv ? 0.45 : 1);   // sky IBL now provides most ambient light hemi.color.copy(tmpA).lerp(new THREE.Color(0xffffff), 0.35).convertSRGBToLinear(); hemi.groundColor.set(lin(0x40503a));
   moon.position.set(sx - 80, 120, sz + 60); moon.target.position.set(sx, 0, sz); moon.intensity = clamp(0.35 - el * 1.2) * 0.9;
-  renderer.toneMappingExposure = lerp(2.0, 0.95, day); REAL?.update(day, over);
+  renderer.toneMappingExposure = VIS.grade === 2 ? 1.1 : lerp(2.0, 0.95, day);
+  if (VIS.grade === 1) { hemi.color.setHSL(0.08, 0.4, 0.74); scene.fog.color.setHSL(0.07, 0.55, 0.64).convertSRGBToLinear(); scene.fog.near = 160; scene.fog.far = 1500; } else hemi.color.setHex(0xcfe4ff);   // golden haze REAL?.update(day, over);
   const glow = el < 0.08 ? 1 : 0; M.glass.emissiveIntensity = glow * 0.95; for (const sm of SIGNS) sm.emissiveIntensity = glow * 0.85; M.lamp.emissiveIntensity = glow * 2.4; G.CAR_LIGHTS.head.emissiveIntensity = 0.1 + (glow || over > 0.5 ? 1 : 0) * 2.2; G.CAR_LIGHTS.tail.emissiveIntensity = 0.15 + (glow || over > 0.5 ? 1 : 0) * 1.4;
   const wet = clamp(wxf * 1.4); M.road.roughness = lerp(0.92, 0.38, wet); M.road.color.setScalar(lerp(1, 0.7, wet)); M.ground.color.setScalar(lerp(1, 0.78, wet)); M.lawn.color.setScalar(lerp(1, 0.8, wet)); M.pad.roughness = lerp(0.9, 0.5, wet);
   const cop = clamp(0.1 + over * 0.75 + cl * 0.2) * clamp(day * 1.2 + 0.1); clouds.forEach((c: any, i: number) => { c.material.opacity = cop * (0.5 + 0.5 * ((i * 37) % 10) / 10); c.position.x += 0.04 * (1 + (i % 3)) * (1 + wxf); if (c.position.x > 1100) c.position.x = -1100; c.material.color.setScalar(lerp(1, 0.55, over) * clamp(day + 0.2)); });
@@ -630,7 +634,7 @@ const RN = 3500, rp = new Float32Array(RN * 6); for (let i = 0; i < RN; i++) { c
 const rg = new THREE.BufferGeometry(); rg.setAttribute("position", new THREE.BufferAttribute(rp, 3));
 const rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({ color: 0xc8d8ea, transparent: true, opacity: 0.4, fog: false })); rain.frustumCulled = false; scene.add(rain);
 function updateRain(dt: number) {
-  const wxf = world.weather.intensity, heavy = world.weather.cond === Wx.Heavy; rg.setDrawRange(0, Math.floor(RN * clamp(0.25 + wxf * 0.9)) * 2);
+  const wxf = vWx(), heavy = vCond() === Wx.Heavy; rg.setDrawRange(0, Math.floor(RN * clamp(0.25 + wxf * 0.9)) * 2);
   if (!rain.visible) return; const pos = rg.attributes.position.array as Float32Array, sp = (heavy ? 66 : 48) * dt;
   const cxx = ORBIT(camMode) ? tgt.x : camera.position.x, czz = ORBIT(camMode) ? tgt.z : camera.position.z; rain.position.set(cxx, 0, czz);
   for (let i = 0; i < RN; i++) { const k = i * 6, fall = sp * (0.85 + (i % 7) * 0.04); pos[k + 1] -= fall; pos[k + 4] -= fall; if (pos[k + 4] < 0) { pos[k + 1] += 70; pos[k + 4] += 70; } }
@@ -656,7 +660,7 @@ const bolt = new THREE.LineSegments(boltG, new THREE.LineBasicMaterial({ color: 
 let flash = 0, nextFlash = 6, strike2 = 0;
 function newBolt() { LIFE?.thunder(); const cxx = ORBIT(camMode) ? tgt.x : camera.position.x, czz = ORBIT(camMode) ? tgt.z : camera.position.z, a = Math.random() * 6.28, r = 150 + Math.random() * 300; let x = cxx + Math.cos(a) * r, z = czz + Math.sin(a) * r, y = 330; for (let i = 0; i < 30; i++) { const nx = x + (Math.random() - 0.5) * 26, ny = Math.max(0, y - 11), nz = z + (Math.random() - 0.5) * 26; boltP.set([x, y, z, nx, ny, nz], i * 6); x = nx; y = ny; z = nz; } boltG.attributes.position.needsUpdate = true; }
 function updateLightning(dt: number) {
-  const heavy = world.weather.cond === Wx.Heavy && mult > 0;
+  const heavy = vCond() === Wx.Heavy && (mult > 0 || VIS.cond >= 0);
   if (heavy) { nextFlash -= dt; if (nextFlash <= 0) { flash = 1; newBolt(); nextFlash = 5 + Math.random() * 18; strike2 = 0.14 + Math.random() * 0.1; } }
   if (strike2 > 0) { strike2 -= dt; if (strike2 <= 0) flash = Math.max(flash, 0.85); }
   flash *= Math.exp(-dt * 9); if (flash < 0.01) flash = 0;
@@ -665,7 +669,7 @@ function updateLightning(dt: number) {
 }
 const tmpFlash = new THREE.Color(0xdbe6ff), tmpFlashL = new THREE.Color(0xdbe6ff).convertSRGBToLinear();
 function updatePuddles(dt: number) {
-  const tgtP = clamp(world.weather.intensity * 1.6 - 0.1); pudAmt += (tgtP - pudAmt) * Math.min(1, dt * (tgtP > pudAmt ? 0.25 : 0.03)); pudMat.opacity = pudAmt * 0.82;
+  const tgtP = clamp(vWx() * 1.6 - 0.1); pudAmt += (tgtP - pudAmt) * Math.min(1, dt * (tgtP > pudAmt ? 0.25 : 0.03)); pudMat.opacity = pudAmt * 0.82;
 }
 // ---- ambient traffic: cars drive the road grid (purely visual, deterministic enough, zero sim cost)
 const TRAF: { o: any; horiz: boolean; line: number; lane: number; dir: number; s: number; v: number }[] = [];
@@ -762,6 +766,28 @@ function updateUI() {
   const ev = world.events; const evKey = ev.length ? ev[ev.length - 1].tick * 1000 + ev.length : 0; if (evKey !== lastEvIdx) { lastEvIdx = evKey; $("ev").innerHTML = ev.slice(-14).reverse().map(e => { const [ic, tx] = evText(e); return `<div><time>${fmtT(e.tick)}</time>${e.site ? "<b>#" + e.site + "</b> " : ""}${ic} ${tx}</div>`; }).join(""); }
 }
 
+// ---- Sudut & Suasana pickers (display only: camera presets and a viewing time/weather; the simulation itself is untouched)
+const VIEWS: { n: string; f: () => [number, number, number, number, number, number] }[] = [   // [x, y, z, th, ph, dist]
+  { n: "🛰️ Udara tinggi", f: () => [0, 0, 0, 0.78, 1.0, 520] },
+  { n: "🏙️ Isometrik bandar", f: () => [0, 0, 0, 0.785, 0.62, 380] },
+  { n: "🛣️ Aras jalan", f: () => [-20, 1.6, GRID[1] - C, Math.PI / 2, 0.05, 26] },
+  { n: "🚉 Stesen LRT", f: () => [0, 9, -176, 0.5, 0.16, 42] },
+  { n: "🌉 Sungai & jambatan", f: () => [GRID[1] - C, 0, riverZ(GRID[1] - C), 2.6, 0.42, 120] },
+  { n: "🦆 Kolam kampung", f: () => [POND[0], 0, POND[1], 0.9, 0.35, 70] },
+  { n: "🏪 Pekan & kedai", f: () => { const l = getLots().find(q => q.kind === "shop")!; const [x, z] = P(l.x, l.y); return [x, 2, z + l.d / 2, 0, 0.22, 46]; } },
+  { n: "🛍️ Pasar malam", f: () => { const [x, z] = P(372, 125); return [x, 1, z, 0.6, 0.35, 50]; } },
+  { n: "🏡 Kampung", f: () => { const [x, z] = P(374, 280); return [x, 1, z, 0.8, 0.4, 72]; } },
+  { n: "🌳 Pinggir hutan", f: () => [0, 0, -262, Math.PI, 0.22, 120] },
+];
+const MOODS: { n: string; min: number; cond: number; wx: number; g?: number }[] = [
+  { n: "⏱️ Ikut simulasi", min: -1, cond: -1, wx: 0 }, { n: "☀️ Siang cerah", min: 720, cond: 0, wx: 0 }, { n: "🌅 Pagi keemasan", min: 420, cond: 0, wx: 0, g: 1 },
+  { n: "🌇 Senja keemasan", min: 1050, cond: 0, wx: 0, g: 1 }, { n: "🌙 Malam berlampu", min: 1290, cond: 0, wx: 0, g: 2 }, { n: "☁️ Mendung", min: 790, cond: 1, wx: 0.15 }, { n: "🌧️ Hujan lebat", min: 900, cond: 3, wx: 0.9 },
+];
+{ const mk = (id: string, title: string, items: string[], on: (i: number) => void) => { const sel = document.createElement("select"); sel.id = id; sel.title = title; sel.className = "pick";
+    sel.innerHTML = items.map((t, i) => `<option value="${i}">${t}</option>`).join(""); sel.onchange = () => on(+sel.value); document.getElementById("top")?.appendChild(sel); return sel; };
+  const vs = mk("sudut", "Sudut kamera", ["🎥 Sudut…", ...VIEWS.map(v => v.n)], i => { if (!i) return; const [x, y, z, t, p, d] = VIEWS[i - 1].f(); camMode = "aerial"; tgt.set(x, y, z); th = t; ph = p; dist = d; refreshUI(); vs.value = "0"; });
+  mk("suasana", "Suasana paparan (tidak mengubah simulasi)", MOODS.map(m => m.n), i => { const m = MOODS[i]; VIS.min = m.min; VIS.cond = m.cond; VIS.wx = m.wx; VIS.grade = m.g || 0; });
+  (window as any).__rwVis = { views: VIEWS.map(v => v.n), moods: MOODS.map(m => m.n), view: (i: number) => { vs.value = String(i + 1); vs.onchange!(new Event("change")); }, mood: (i: number) => { const m = MOODS[i]; VIS.min = m.min; VIS.cond = m.cond; VIS.wx = m.wx; VIS.grade = m.g || 0; } }; }
 { const qb = document.createElement("button"); qb.id = "qual"; qb.textContent = HQ ? "✨ Kualiti tinggi" : isLowEnd ? "📱 Jimat" : "⚡ Ringan"; qb.title = "Jimat = untuk telefon (paling lancar, bateri tahan). Ringan = lancar & data kecil. Kualiti tinggi = tekstur foto dari internet (lebih berat). Klik untuk tukar.";
   qb.onclick = () => { try { const next = HQ ? ["0", "1"] : isLowEnd ? ["0", "0"] : ["1", "0"]; localStorage.setItem("rw.hq", next[0]); localStorage.setItem("rw.lite", next[1]); } catch { /* ignore */ } location.reload(); }; document.getElementById("top")?.appendChild(qb); }
 
@@ -904,7 +930,7 @@ function frame(now: number) {
   } else if (mult > 0 && !serverMode) {
     acc += dt * mult / 60; let n = Math.min(Math.floor(acc), 1500); acc -= Math.floor(acc); if (n > 0) world.step(n);
   }
-  LIFE.update(dt, now / 1000); updateEnv(); updateLightning(dt); updatePuddles(dt); updateSplash(world.weather.intensity); updateActors(now / 1000); updateTraffic(dt); updateCamera(dt); updateRain(dt);
+  LIFE.update(dt, now / 1000); updateEnv(); updateLightning(dt); updatePuddles(dt); updateSplash(vWx()); updateActors(now / 1000); updateTraffic(dt); updateCamera(dt); updateRain(dt);
   uiT += dt; if (uiT > 0.15) { uiT = 0; updateUI(); }
   saveT += dt; if (saveT > 3) { saveT = 0; save(); }
   adaptQuality(dt, world.clock.tick < ffTarget); renderer.render(scene, camera); requestAnimationFrame(frame);
