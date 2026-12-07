@@ -889,11 +889,14 @@ const RIGID: any[] = [];
     // groups parked at the origin hold things spread over the map: shift each child on its own
     if (o.isGroup && Math.abs(o.position.x) + Math.abs(o.position.z) < 0.5 && o.children.length) RIGID.push(...o.children); else RIGID.push(o); }
   console.log("[warp] verts", nV, "inst", nI, "rigid", RIGID.length); }
-const rigSave = new Float32Array(RIGID.length * 3), wp = new THREE.Vector3();
+const rigSave = new Float32Array(RIGID.length * 4), wp = new THREE.Vector3();
+// shift + turn: each object also turns by the local bend angle, so cars, buses and the train follow the curved roads and
+// houses line up with the street they face
 function warpRigid(on: boolean) {
-  for (let i = 0; i < RIGID.length; i++) { const o = RIGID[i], p = o.position;
-    if (on) { rigSave[i * 3] = p.x; rigSave[i * 3 + 1] = p.y; rigSave[i * 3 + 2] = p.z; if (!o.visible) continue; o.getWorldPosition(wp); const [x, h, z] = bendW(wp.x, wp.z); p.x += x - wp.x; p.y += h; p.z += z - wp.z; }
-    else { p.x = rigSave[i * 3]; p.y = rigSave[i * 3 + 1]; p.z = rigSave[i * 3 + 2]; } }
+  for (let i = 0; i < RIGID.length; i++) { const o = RIGID[i], p = o.position, k = i * 4;
+    if (on) { rigSave[k] = p.x; rigSave[k + 1] = p.y; rigSave[k + 2] = p.z; rigSave[k + 3] = o.rotation.y; if (!o.visible) continue; o.getWorldPosition(wp);
+      const [x, h, z] = bendW(wp.x, wp.z), [x2, , z2] = bendW(wp.x + 1, wp.z); p.x += x - wp.x; p.y += h; p.z += z - wp.z; if (o.rotation.x === 0 && o.rotation.z === 0) o.rotation.y -= Math.atan2(z2 - z, x2 - x); }
+    else { p.x = rigSave[k]; p.y = rigSave[k + 1]; p.z = rigSave[k + 2]; o.rotation.y = rigSave[k + 3]; } }
 }
 STUDIO = initStudio({ seed: () => seed, world: () => world, P, getLots, SITE, setSpeed, resize: () => resize(), canvas, camera, renderer, view: (t: number, p: number, d: number, x: number, z: number) => { camMode = "aerial"; th = t; ph = p; dist = d; tgt.set(x, 2, z); } });
 // ------------------------------------------------------------------ dasar & peristiwa, ikut orang, berita bandar
