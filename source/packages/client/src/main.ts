@@ -141,7 +141,7 @@ const ROADL = WORLD + 120, whiteLine = mat(0xe8e8e0, { roughness: 0.7 });
 GRID.forEach((g, k) => {
   addM(G.boxGeo(ROADL, 0.06, ROAD_W, 6), M.road, 0, 0, g - C, scene, false); addM(G.boxGeo(ROAD_W, 0.06, ROADL, 6), M.road, g - C, 0.004, 0, scene, false);
   for (let s = 0; s < GRID.length - 1; s++) {
-    const a = GRID[s] + 6, b = GRID[s + 1] - 6, len = b - a, mid = (a + b) / 2 - C;
+    const a = GRID[s] + 10, b = GRID[s + 1] - 10, len = b - a, mid = (a + b) / 2 - C;
     const dm = new THREE.MeshBasicMaterial({ map: tex.dash.clone(), transparent: true, depthWrite: false, fog: true }); dm.map.needsUpdate = true; dm.map.repeat.set(1, len / 8); dm.map.encoding = THREE.sRGBEncoding;
     const d1 = new THREE.Mesh(new THREE.PlaneGeometry(1, len), dm); d1.rotation.x = -Math.PI / 2; d1.rotation.z = Math.PI / 2; d1.position.set(mid, 0.075, g - C); scene.add(d1);   // runs along X
     const d2 = new THREE.Mesh(new THREE.PlaneGeometry(1, len), dm); d2.rotation.x = -Math.PI / 2; d2.position.set(g - C, 0.08, mid); scene.add(d2);                             // runs along Z
@@ -149,6 +149,26 @@ GRID.forEach((g, k) => {
   }
   void k;
 });
+// ---- junction markings + roadside details: zebra crossings, stop lines, painted kerbs at corners, manholes, drain grates.
+// Everything is instanced (one draw call per kind). Malaysia drives on the LEFT: a stop line covers the incoming (left) half.
+{ const dummy = new THREE.Object3D(), flat = (geo: any) => { geo.rotateX(-Math.PI / 2); return geo; };
+  const decal = (cvs: any) => new THREE.MeshStandardMaterial({ map: G.toTex(cvs), alphaTest: 0.5, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2 });
+  const inst = (geo: any, m: any, list: number[][], y: number, shadow = false) => { const im = new THREE.InstancedMesh(geo, m, list.length); list.forEach(([x, z, ry], i) => { dummy.position.set(x, y, z); dummy.rotation.set(0, ry, 0); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); }); im.receiveShadow = true; im.castShadow = shadow; scene.add(im); return im; };
+  const zebra: number[][] = [], stop: number[][] = [], kerb: number[][] = [], hole: number[][] = [], grate: number[][] = [], rr = rnd(9191);
+  for (const gx of GRID) for (const gz of GRID) { const cx = gx - C, cz = gz - C;
+    for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ry = ax ? Math.PI / 2 : 0;   // geometry width runs along x; turn it for roads that run along x
+      zebra.push([cx + ax * 6.2, cz + az * 6.2, ry]); stop.push([cx + ax * 8.4 - az * ROAD_W / 4, cz + az * 8.4 + ax * ROAD_W / 4, ry]); } }
+  for (let i = 0; i < GRID.length - 1; i++) for (let j = 0; j < GRID.length - 1; j++) { const x0 = GRID[i] + ROAD_W / 2 - C, x1 = GRID[i + 1] - ROAD_W / 2 - C, z0 = GRID[j] + ROAD_W / 2 - C, z1 = GRID[j + 1] - ROAD_W / 2 - C;
+    for (const [x, sx] of [[x0, 1], [x1, -1]]) for (const [z, sz] of [[z0, 1], [z1, -1]]) { kerb.push([x + sx * 6, z, 0]); kerb.push([x, z + sz * 6, Math.PI / 2]); } }
+  GRID.forEach(gv => { for (let t = -WORLD / 2 + 12; t < WORLD / 2 - 8; t += 18) { if (GRID.some(q => Math.abs(q - C - t) < 12)) continue;
+    for (const sd of [-1, 1]) { grate.push([t, gv - C + sd * (ROAD_W / 2 - 0.35), Math.PI / 2]); grate.push([gv - C + sd * (ROAD_W / 2 - 0.35), t, 0]); }
+    if (rr() < 0.35) hole.push([t + 6, gv - C + (rr() - 0.5) * 3, 0]); if (rr() < 0.35) hole.push([gv - C + (rr() - 0.5) * 3, t + 6, 0]); } });
+  inst(flat(new THREE.PlaneGeometry(ROAD_W - 0.8, 3.2)), decal(G.zebraCanvas()), zebra, 0.082);
+  inst(G.boxGeo(ROAD_W / 2 - 0.4, 0.012, 0.4, 0, false), whiteLine, stop, 0.075);
+  inst(G.boxGeo(12, 0.19, 0.24, 2), mat(0xffffff, { map: G.toTex(G.kerbCanvas()), roughness: 0.8 }), kerb, 0.0, true);
+  inst(flat(new THREE.PlaneGeometry(0.9, 0.9)), decal(G.manholeCanvas()), hole, 0.084);
+  inst(flat(new THREE.PlaneGeometry(0.45, 1.0)), decal(G.grateCanvas()), grate, 0.084);
+}
 const glowMat = new THREE.SpriteMaterial({ map: (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d")!, g2 = x.createRadialGradient(32, 32, 0, 32, 32, 32); g2.addColorStop(0, "rgba(255,225,160,1)"); g2.addColorStop(0.25, "rgba(255,200,110,.45)"); g2.addColorStop(1, "rgba(255,190,90,0)"); x.fillStyle = g2; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false });
 const lampPole = mat(0x3a3f45, { metalness: 0.6, roughness: 0.5 });
 for (let i = 0; i < GRID.length - 1; i++) for (let j = 0; j < GRID.length; j++) for (const f of [0.3, 0.7]) {
@@ -600,7 +620,7 @@ function updatePuddles(dt: number) {
 // ---- ambient traffic: cars drive the road grid (purely visual, deterministic enough, zero sim cost)
 const TRAF: { o: any; horiz: boolean; line: number; lane: number; dir: number; s: number; v: number }[] = [];
 { const tr = rnd(5150), cc = [0x8a1c1c, 0x1c3f7a, 0xcfd2d6, 0x222428, 0x2f5a3a, 0xd8d4c8, 0x9a7a2a, 0x5a1f5a];
-  for (let i = 0; i < 22; i++) { const o = G.carObj(cc[Math.floor(tr() * cc.length)], M); o.scale.setScalar(1.05); const br = bakeInto(o, 0, 1e9); if (i === 0) console.log("[bake] car", br.merged, br.chunks, o.children.length); scene.add(o); const dir = tr() < 0.5 ? 1 : -1; TRAF.push({ o, horiz: tr() < 0.5, line: GRID[Math.floor(tr() * GRID.length)] - C, lane: dir * ROAD_W * 0.23, dir, s: (tr() - 0.5) * WORLD, v: 5 + tr() * 5 }); } }
+  for (let i = 0; i < 22; i++) { const o = G.carObj(cc[Math.floor(tr() * cc.length)], M); o.scale.setScalar(1.05); const br = bakeInto(o, 0, 1e9); if (i === 0) console.log("[bake] car", br.merged, br.chunks, o.children.length); scene.add(o); const dir = tr() < 0.5 ? 1 : -1; TRAF.push({ o, horiz: tr() < 0.5, line: GRID[Math.floor(tr() * GRID.length)] - C, lane: -dir * ROAD_W * 0.23, dir, s: (tr() - 0.5) * WORLD, v: 5 + tr() * 5 }); } }
 let LIFE: any = null;
 function updateTraffic(dt: number) {
   const wxf = world.weather.intensity, k = Math.min(dt, 0.1) * (1 - 0.35 * wxf) * (mult > 0 ? 1 : 0);

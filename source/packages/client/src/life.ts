@@ -47,10 +47,10 @@ export function initLife(X: any) {
     for (const sx of [-0.8, 0.8]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.06), G.CAR_LIGHTS.head); h.position.set(sx, 1.0, 5.27); g.add(h); const t = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.06), G.CAR_LIGHTS.tail); t.position.set(sx, 1.1, -5.27); g.add(t); }
     return g;
   }
-  const buses = [{ o: busObj(0x1f5fa8), st: stops[0], stops: [-110, 60], dir: 1, s: -190, dwell: 0, lastStop: -1, v: 6 }, { o: busObj(0xc0392b), st: stops[2], stops: [90, -80], dir: -1, s: 160, dwell: 0, lastStop: -1, v: 5.5 }];
+  const buses = [{ o: busObj(0x1f5fa8), st: stops[0], stops: [-110, 60], dir: -1, s: -190, dwell: 0, lastStop: -1, v: 6 }, { o: busObj(0xc0392b), st: stops[2], stops: [90, -80], dir: 1, s: 160, dwell: 0, lastStop: -1, v: 5.5 }];
   buses.forEach(b => { bakeInto(b.o, 0, 1e9); b.o.userData.keep = true; scene.add(b.o); });
   function updateBuses(dt: number, tsec: number, run: boolean) {
-    for (const b of buses) { const horiz = b.st.horiz, line = b.st.line, lane = b.dir * ROAD_W * 0.23;
+    for (const b of buses) { const horiz = b.st.horiz, line = b.st.line, lane = -b.dir * ROAD_W * 0.23;   // left-hand traffic
       if (run) { if (b.dwell > 0) b.dwell -= dt; else if (!blocked(horiz, b.s, b.dir, tsec)) { b.s += b.v * b.dir * Math.min(dt, 0.1); const half = WORLD / 2 - 6; if (b.s > half) b.s = -half; if (b.s < -half) b.s = half;
         b.stops.forEach((sp, k) => { if (Math.abs(b.s - sp) < 0.5 && b.lastStop !== k) { b.dwell = 5; b.lastStop = k; } if (Math.abs(b.s - sp) > 4 && b.lastStop === k) b.lastStop = -1; }); } }
       if (horiz) { b.o.position.set(b.s, BASE - 0.08, line + lane); b.o.rotation.y = b.dir > 0 ? Math.PI / 2 : -Math.PI / 2; } else { b.o.position.set(line - lane, BASE - 0.08, b.s); b.o.rotation.y = b.dir > 0 ? 0 : Math.PI; } }

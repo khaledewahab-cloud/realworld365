@@ -258,3 +258,29 @@ export function shopSignCanvas(name: string, sub: string, bg: string, accent: st
   x.fillStyle = accent; x.fillRect(200, 124, W - 240, 4); x.fillStyle = "#e6ebf0"; x.font = "36px system-ui,Arial"; x.fillText(sub, 200, 158, W - 240);
   return c;
 }
+
+// ---- road surface details (all drawn with InstancedMesh: a handful of draw calls for the whole town)
+/** Zebra crossing: white bars across the canvas width, with paint wear. Transparent background. */
+export function zebraCanvas(): HTMLCanvasElement {
+  const c = cv(256, 128), x = c.getContext("2d")!, r = rng(13); x.clearRect(0, 0, 256, 128);
+  for (let i = 0; i < 7; i++) { x.fillStyle = "rgba(240,240,232,.95)"; x.fillRect(i * 256 / 7 + 6, 0, 256 / 7 - 12, 128); }
+  x.globalCompositeOperation = "destination-out"; for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(0,0,0,${0.15 + r() * 0.35})`; x.fillRect(r() * 256, r() * 128, 1 + r() * 2, 1 + r() * 2); }
+  x.globalCompositeOperation = "source-over"; return c;
+}
+/** Painted kerb: alternating black/white 1 m blocks (canvas = 2 m). */
+export function kerbCanvas(): HTMLCanvasElement {
+  const c = cv(128, 32), x = c.getContext("2d")!, r = rng(17); x.fillStyle = "#1d1e20"; x.fillRect(0, 0, 64, 32); x.fillStyle = "#e9e7df"; x.fillRect(64, 0, 64, 32);
+  noise(x, 128, 32, r, 500, 40, 200, 0.25); return c;
+}
+/** Round cast-iron manhole cover (Malaysian IWK/TNB style ring pattern, no logo). */
+export function manholeCanvas(): HTMLCanvasElement {
+  const c = cv(128), x = c.getContext("2d")!, r = rng(19); x.clearRect(0, 0, 128, 128);
+  x.fillStyle = "#3a3a38"; x.beginPath(); x.arc(64, 64, 62, 0, 7); x.fill(); x.strokeStyle = "#565552"; x.lineWidth = 3;
+  for (const rad of [56, 44, 30, 16]) { x.beginPath(); x.arc(64, 64, rad, 0, 7); x.stroke(); }
+  for (let a = 0; a < 12; a++) { x.beginPath(); x.moveTo(64 + Math.cos(a / 12 * 6.283) * 16, 64 + Math.sin(a / 12 * 6.283) * 16); x.lineTo(64 + Math.cos(a / 12 * 6.283) * 56, 64 + Math.sin(a / 12 * 6.283) * 56); x.stroke(); }
+  noise(x, 128, 128, r, 600, 20, 120, 0.3); x.globalCompositeOperation = "destination-in"; x.beginPath(); x.arc(64, 64, 62, 0, 7); x.fill(); x.globalCompositeOperation = "source-over"; return c;
+}
+/** Roadside drain grate (longkang): steel frame with slots. */
+export function grateCanvas(): HTMLCanvasElement {
+  const c = cv(64, 128), x = c.getContext("2d")!; x.fillStyle = "#4a4b4c"; x.fillRect(0, 0, 64, 128); x.fillStyle = "#0b0c0d"; for (let i = 0; i < 11; i++) x.fillRect(8, 8 + i * 10.5, 48, 5); return c;
+}
