@@ -88,7 +88,36 @@ export function hipRoofGeo(W: number, D: number, h: number, over = 0.5, tile = 1
 export function cyl(r: number, h: number, seg = 10, baseline = true) { const g = new THREE.CylinderGeometry(r, r, h, seg); if (baseline) g.translate(0, h / 2, 0); return g; }
 
 /** Humanoid part geometries, pivots at joints (hip, knee, shoulder, elbow, ankle), real proportions (~1.75 m). */
+/** Merge indexed BufferGeometries that have position/normal/uv (small helper; no examples import). */
+function mergeGeos(list: any[]) {
+  const pos: number[] = [], nor: number[] = [], idx: number[] = []; let off = 0;
+  for (const g0 of list) { const g = g0.index ? g0 : g0; const p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i)); }
+    if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(g.index.getX(i) + off); else for (let i = 0; i < p.count; i++) idx.push(i + off); off += p.count; }
+  const out = new THREE.BufferGeometry(); out.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); out.setIndex(idx); return out;
+}
+/** Lathe from (radius, y) pairs, closed at the ends by the profile itself. */
+const lathe = (pts: number[][], seg = 8) => { const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(p[0], p[1])), seg); g.computeVertexNormals(); return g; };
+/** Rounder, anatomically shaped body parts; same pivots as the simple set, so animation is unchanged. */
+function personGeosReal() {
+  const torso = lathe([[0, 0.83], [0.15, 0.84], [0.158, 0.95], [0.168, 1.08], [0.188, 1.22], [0.2, 1.31], [0.19, 1.37], [0.15, 1.42], [0.06, 1.45], [0, 1.455]], 10); torso.scale(1, 1, 0.62);
+  const pelvis = lathe([[0, 0.76], [0.12, 0.77], [0.165, 0.83], [0.17, 0.9], [0.155, 0.96], [0, 0.965]], 10); pelvis.scale(1, 1, 0.66);
+  const head = new THREE.SphereGeometry(0.108, 12, 10); { const p = head.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), yn = y / 0.108;
+      const chin = 1 - 0.28 * Math.max(0, -yn) ** 1.5, nose = z > 0.07 && Math.abs(x) < 0.025 && yn > -0.35 && yn < 0.15 ? 1.08 : 1; p.setXYZ(i, x * chin * 0.9, y * 1.12, z * chin * (z > 0 ? 1.04 : 0.96) * nose); } head.computeVertexNormals(); head.translate(0, 1.6, 0); }
+  const hair = new THREE.SphereGeometry(0.116, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.6); { const p = hair.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i), y = p.getY(i); if (z < 0) p.setY(i, y - 0.03 * Math.min(1, -z / 0.1)); } hair.scale(0.92, 1.1, 1.04); hair.computeVertexNormals(); hair.translate(0, 1.615, -0.004); }
+  const hat = new THREE.SphereGeometry(0.128, 12, 5, 0, Math.PI * 2, 0, Math.PI * 0.5); hat.translate(0, 1.64, 0);
+  const thigh = lathe([[0, 0.02], [0.07, 0.0], [0.088, -0.08], [0.082, -0.24], [0.068, -0.4], [0.06, -0.45], [0, -0.46]], 8);
+  const shin = lathe([[0, 0.01], [0.06, 0.0], [0.068, -0.1], [0.062, -0.2], [0.048, -0.34], [0.042, -0.42], [0, -0.43]], 8);
+  const shoe = new THREE.SphereGeometry(1, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55); shoe.scale(0.055, 0.075, 0.135); shoe.translate(0, -0.07, 0.055);
+  { const p = shoe.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < -0.07) p.setY(i, -0.075); shoe.computeVertexNormals(); }
+  const upper = lathe([[0, 0.02], [0.05, 0.01], [0.058, -0.06], [0.052, -0.2], [0.045, -0.3], [0, -0.31]], 8);
+  const foreArm = lathe([[0, 0.01], [0.045, 0.0], [0.047, -0.08], [0.036, -0.24], [0, -0.25]], 8);
+  const hand = new THREE.SphereGeometry(1, 8, 6); hand.scale(0.035, 0.06, 0.022); hand.translate(0, -0.29, 0.005);
+  const fore = mergeGeos([foreArm, hand]);
+  const neck = lathe([[0, 1.42], [0.045, 1.42], [0.04, 1.5], [0, 1.52]], 8);
+  return { torso, pelvis, head, hair, hat, thigh, shin, shoe, upper, fore, neck };
+}
 export function personGeos() {
+  if (carReal) return personGeosReal();
   const torso = new THREE.CylinderGeometry(0.2, 0.17, 0.6, 8); torso.scale(1, 1, 0.58); torso.translate(0, 1.13, 0);
   const pelvis = new THREE.BoxGeometry(0.34, 0.2, 0.2); pelvis.translate(0, 0.86, 0);
   const head = new THREE.SphereGeometry(0.108, 8, 6); head.scale(0.9, 1.12, 1); head.translate(0, 1.6, 0);
