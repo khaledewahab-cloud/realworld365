@@ -5,6 +5,7 @@ import { BACKDROP } from "./backdrop";
 import { initStudio } from "./studio";
 import { initLife } from "./life";
 import { bakeInto } from "./bake";
+import { initLandmarks } from "./landmarks";
 import { W as bendW, unW, RIVER_W, riverZ, POND, onLand, shoreX, SEA_Y, height as terrainH, warpMeshVertices, warpInstances } from "./terrain";
 import { initReport } from "./report";
 import { loadManifest, loadModel, creditsText } from "./models";
@@ -190,7 +191,7 @@ const ground = new THREE.Mesh(gg, M.ground); ground.rotation.x = -Math.PI / 2; g
   sea.rotation.x = -Math.PI / 2; sea.position.set(shoreX(0) - 140 + 1200, SEA_Y, 0); sea.receiveShadow = true; sea.userData.noWarp = true; scene.add(sea);
   // sandy beach: a strip from the grass line down under the water, bent onto the coast slope with the ground
   const NZ = 300, NX = 8, sp: number[] = [], si: number[] = [], suv: number[] = [];
-  for (let k = 0; k <= NZ; k++) { const z = -1500 + k * 10, x0 = shoreX(z) - 64, x1 = shoreX(z) - 2; for (let j = 0; j <= NX; j++) { sp.push(x0 + (x1 - x0) * j / NX, 0.1, z); suv.push(j / NX * 6, k * 0.6); } }
+  for (let k = 0; k <= NZ; k++) { const z = -1500 + k * 10, x0 = shoreX(z) - 64, x1 = shoreX(z) - 2; for (let j = 0; j <= NX; j++) { sp.push(x0 + (x1 - x0) * j / NX, 0.3, z); suv.push(j / NX * 6, k * 0.6); } }
   for (let k = 0; k < NZ; k++) for (let j = 0; j < NX; j++) { const a = k * (NX + 1) + j, b = a + NX + 1; si.push(a, b, a + 1, a + 1, b, b + 1); }
   const sgeo = new THREE.BufferGeometry(); sgeo.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3)); sgeo.setAttribute("uv", new THREE.Float32BufferAttribute(suv, 2)); sgeo.setIndex(si);
   const sandM = new THREE.MeshStandardMaterial({ color: lin(0xa88f62), roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -803,6 +804,8 @@ const VIEWS: { n: string; f: () => [number, number, number, number, number, numb
   { n: "🏪 Pekan & kedai", f: () => { const l = getLots().find(q => q.kind === "shop")!; const [x, z] = P(l.x, l.y); return [x, 2, z + l.d / 2, 0, 0.22, 46]; } },
   { n: "🛍️ Pasar malam", f: () => { const [x, z] = P(372, 125); return [x, 1, z, 0.6, 0.35, 50]; } },
   { n: "🏡 Kampung", f: () => { const [x, z] = P(374, 280); return [x, 1, z, 0.8, 0.4, 72]; } },
+  { n: "🕌 Masjid", f: () => [LM.mosque[0], 6, LM.mosque[1], 0.5, 0.18, 62] },
+  { n: "⛵ Jeti & pantai", f: () => [LM.jetty[0] + 45, 0, LM.jetty[1], 0.35, 0.3, 140] },
   { n: "🌳 Pinggir hutan", f: () => [0, 0, -262, Math.PI, 0.22, 120] },
 ];
 const MOODS: { n: string; min: number; cond: number; wx: number; g?: number }[] = [
@@ -852,6 +855,8 @@ const LIFE_FROM = scene.children.length;
 LIFE = initLife({ scene, M, G, P, GRID, ROAD_W, WORLD, C, BASE, mat, addM, rnd, world: () => world, getLots, setPerson, hidePerson, OFF_A, N_A, mult: () => mult, frac: () => acc, buildHouseVariant, shopLamp: SHOPLAMP, renderer, camera });
 // ---- yard greenery: shrubs, kampung trees (with trunks) and ground-cover patches in the open lawns of every block (instanced: 3 draw calls)
 collectOcc(LIFE_FROM);
+const LM = initLandmarks({ scene, G, M, mat, BASE, rnd, lowEnd: isLowEnd, free: (x, z, m) => landClear(x, z, m) && Math.abs(z + 176) > 8 + m && !(Math.max(Math.abs(x), Math.abs(z)) < WORLD / 2 + m && GRID.some(g => Math.abs(x - (g - C)) < ROAD_W / 2 + m || Math.abs(z - (g - C)) < ROAD_W / 2 + m)) && !OCC.some(o => x > o[0] - m && x < o[2] + m && z > o[1] - m && z < o[3] + m) });
+OCC.push([LM.mosque[0] - 21, LM.mosque[1] - 21, LM.mosque[0] + 21, LM.mosque[1] + 21]);
 { const gr = rnd(5150), dummy = new THREE.Object3D(), c = new THREE.Color(), free = (x: number, z: number, m: number) => landClear(x, z) && !OCC.some(o => x > o[0] - m && x < o[2] + m && z > o[1] - m && z < o[3] + m);
   const bush: number[][] = [], tree: number[][] = [];
   for (let i = 0; i < GRID.length - 1; i++) for (let j = 0; j < GRID.length - 1; j++) { const x0 = GRID[i] + ROAD_W / 2 + 4 - C, x1 = GRID[i + 1] - ROAD_W / 2 - 4 - C, z0 = GRID[j] + ROAD_W / 2 + 4 - C, z1 = GRID[j + 1] - ROAD_W / 2 - 4 - C;
@@ -976,7 +981,7 @@ function frame(now: number) {
   } else if (mult > 0 && !serverMode) {
     acc += dt * mult / 60; let n = Math.min(Math.floor(acc), 1500); acc -= Math.floor(acc); if (n > 0) world.step(n);
   }
-  LIFE.update(dt, now / 1000); updateEnv(); updateLightning(dt); updatePuddles(dt); updateSplash(vWx()); updateActors(now / 1000); updateTraffic(dt); updateCamera(dt); updateRain(dt);
+  LIFE.update(dt, now / 1000); updateEnv(); updateLightning(dt); updatePuddles(dt); updateSplash(vWx()); updateActors(now / 1000); updateTraffic(dt); updateCamera(dt); updateRain(dt); { const m = vMin(); LM.update(now / 1000, m < 400 || m > 1150 ? 1 : 0); }
   uiT += dt; if (uiT > 0.15) { uiT = 0; updateUI(); }
   saveT += dt; if (saveT > 3) { saveT = 0; save(); }
   adaptQuality(dt, world.clock.tick < ffTarget); warpRigid(true); renderer.render(scene, camera); warpRigid(false); requestAnimationFrame(frame);
