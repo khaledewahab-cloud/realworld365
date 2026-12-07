@@ -49,6 +49,7 @@ function newWorld(s: number) { seed = s; world = new World(seed, 150, 400); armS
 
 // ------------------------------------------------------------------ renderer (physically-based look: ACES tone mapping, sRGB, soft shadows)
 const canvas = $("c") as HTMLCanvasElement;
+G.setCarReal(!isLowEnd);
 const HQ = (() => { try { return localStorage.getItem("rw.hq") === "1"; } catch { return false; } })();
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, HQ ? 2 : isLowEnd ? 1 : 1.25)); renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;

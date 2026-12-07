@@ -62,6 +62,7 @@ Kemas kini fail ini pada penghujung setiap sesi.
 | Tarikh | Apa dibuat | Apa seterusnya | Isu |
 |---|---|---|---|
 | 2026-12-07 | 9 prop CC0 (Poly Haven) diletakkan sebagai InstancedMesh: 50 objek di depan kedai, kaki lima, gudang | Kereta, pokok kelapa, orang realistik (Sketchfab CC-BY, perlu login) | Sumber tanpa login hanya ada model low-poly kartun |
+| 2026-12-07 | Kereta prosedur realistik (client/src/car3d.ts): badan loft licin, kaca gelap, roda rim, 3 jenis badan; peranti lemah guna kereta lama | Model Sketchfab bila pemilik log masuk | Tiada |
 | (isi) | | | |
 
 ## Pemantauan kos
