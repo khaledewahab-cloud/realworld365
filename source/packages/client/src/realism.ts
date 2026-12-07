@@ -8,6 +8,7 @@ declare const THREE: any;
 
 export const isLowEnd = (() => {
   try {
+    const forced = localStorage.getItem("rw.lite"); if (forced === "1") return true; if (forced === "0") return false;   // user's choice on the quality button wins
     const ua = navigator.userAgent || "", mobile = /Mobi|Android|iPhone|iPad|iPod/i.test(ua) || (matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 900);
     return mobile || (navigator.hardwareConcurrency || 8) <= 2;
   } catch { return false; }
