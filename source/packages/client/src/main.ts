@@ -7,6 +7,7 @@ import { initLife } from "./life";
 import { bakeInto } from "./bake";
 import { initReport } from "./report";
 import { loadManifest, loadModel, creditsText } from "./models";
+import { initRealism, grassMacro, lumpyCanopy, isLowEnd } from "./realism";
 import { GRASS_C, GRASS_N, GRASS_R, FOLIAGE } from "./photo";
 declare const THREE: any;
 
@@ -49,12 +50,12 @@ function newWorld(s: number) { seed = s; world = new World(seed, 150, 400); armS
 const canvas = $("c") as HTMLCanvasElement;
 const HQ = (() => { try { return localStorage.getItem("rw.hq") === "1"; } catch { return false; } })();
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, HQ ? 2 : 1.25)); renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
+renderer.setPixelRatio(Math.min(devicePixelRatio, HQ ? 2 : isLowEnd ? 1 : 1.25)); renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.localClippingEnabled = true;
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xaec9d8, 400, 2600);
 const camera = new THREE.PerspectiveCamera(48, 1, 0.2, 4000);
 const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x4a5a3a, 0.6); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff1d8, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(HQ ? 4096 : 2048, HQ ? 4096 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+const sun = new THREE.DirectionalLight(0xfff1d8, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(HQ ? 4096 : isLowEnd ? 1024 : 2048, HQ ? 4096 : isLowEnd ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
 const sc = sun.shadow.camera; sc.left = -80; sc.right = 80; sc.top = 80; sc.bottom = -80; sc.near = 1; sc.far = 600; scene.add(sun, sun.target);
 const moon = new THREE.DirectionalLight(0x6f86c8, 0.0); scene.add(moon);
 const P = (x: number, y: number) => [x - C, y - C] as const;
@@ -76,7 +77,7 @@ const M: any = {
   lamp: new THREE.MeshStandardMaterial({ color: lin(0xfff2cf), emissive: lin(0xffe2a0), emissiveIntensity: 0 }),
   bark: mat(0x4a3523), leafCard: new THREE.MeshStandardMaterial({ map: G.toTex(G.clusterCanvas()), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 1 }), frond: new THREE.MeshStandardMaterial({ color: 0x9fb888, map: G.toTex(G.frondCanvas()), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8 }), leafA: mat(0x3d6b2a, { roughness: 1 }), leafB: mat(0x2f5a22, { roughness: 1 }), leafC: mat(0x557f31, { roughness: 1 }), paper: mat(0xd8d0bc), hat: mat(0xffffff),
 };
-M.winMat = M.glass; const winMat = M.glass;
+grassMacro(M.ground); grassMacro(M.lawn); M.winMat = M.glass; const winMat = M.glass;
 const clipPlane = (c = 0) => new THREE.Plane(new THREE.Vector3(0, -1, 0), c);
 const clipMat = (m: any, pl: any) => { const c = m.clone(); c.clippingPlanes = [pl]; c.clipShadows = true; return c; };
 
@@ -118,6 +119,7 @@ const skyMat = new THREE.ShaderMaterial({
   vertexShader: "varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} ",
   fragmentShader: "varying vec3 vP; uniform vec3 top,hor,sunCol,sunDir; uniform float night,haze,skyM; uniform sampler2D skyT; float h(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);} void main(){ float y=clamp(vP.y,0.0,1.0); vec3 c=mix(hor,top,pow(y,0.5)); vec2 suv=vec2(atan(vP.z,vP.x)/6.2831853+0.5,asin(clamp(vP.y,-1.0,1.0))/3.14159265+0.5); c=mix(c,texture2D(skyT,suv).rgb*1.04,skyM*smoothstep(0.03,0.3,vP.y)); float s=max(dot(vP,sunDir),0.0); c+=sunCol*(pow(s,900.0)*4.0+pow(s,10.0)*0.28*(1.0-haze)); vec3 q=floor(vP*260.0); float st=step(0.9978,h(q))*night*smoothstep(0.08,0.5,y); c+=vec3(st); gl_FragColor=vec4(c,1.0);} ",
 });
+let REAL: ReturnType<typeof initRealism> | null = null;
 const sky = new THREE.Mesh(new THREE.SphereGeometry(2500, 32, 16), skyMat); sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
 const cloudTex = G.toTex(G.cloudCanvas()), clouds: any[] = [];
 for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(420, 260), new THREE.MeshBasicMaterial({ map: cloudTex, transparent: true, depthWrite: false, opacity: 0.5, fog: false })); m.rotation.x = Math.PI / 2; m.position.set(Math.sin(i * 2.4) * 900, 380 + (i % 4) * 25, Math.cos(i * 1.7) * 900); m.rotation.z = i; scene.add(m); clouds.push(m); }
@@ -127,10 +129,11 @@ const bdTex = new THREE.Texture(); { const im = new Image(); im.onload = () => {
 bdTex.encoding = THREE.sRGBEncoding; bdTex.wrapS = THREE.MirroredRepeatWrapping; bdTex.repeat.set(3, 1); bdTex.anisotropy = 8;
 const bdMat = new THREE.MeshBasicMaterial({ map: bdTex, transparent: true, side: THREE.BackSide, depthWrite: false, fog: false });
 const bd = new THREE.Mesh(new THREE.CylinderGeometry(1450, 1450, 150, 96, 1, true), bdMat); bd.position.y = 38; bd.renderOrder = -5; bd.frustumCulled = false; scene.add(bd);
-{ const fr = rnd(777), cols = [mat(0x24401b, { roughness: 1 }), mat(0x2f5022, { roughness: 1 }), mat(0x3b5d27, { roughness: 1 })], geo = new THREE.IcosahedronGeometry(1, 0), dummy = new THREE.Object3D();
+{ const fr = rnd(777), cols = [mat(0x24401b, { roughness: 1 }), mat(0x2f5022, { roughness: 1 }), mat(0x3b5d27, { roughness: 1 })], geo = lumpyCanopy(isLowEnd ? 0 : 1), dummy = new THREE.Object3D();
   cols.forEach(cm => { FOL.push(cm); const N = 1000, im = new THREE.InstancedMesh(geo, cm, N); for (let i = 0; i < N; i++) { const a = fr() * 6.283, rr = 290 + Math.pow(fr(), 1.4) * 1000, s = 3 + fr() * 6 + rr / 250; dummy.position.set(Math.cos(a) * rr, s * 0.7 + (fr() < 0.12 ? 3 : 0), Math.sin(a) * rr); dummy.scale.set(s * (0.9 + fr() * 0.5), s * (0.7 + fr() * 0.5), s * (0.9 + fr() * 0.5)); dummy.rotation.y = fr() * 6; dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix); } im.frustumCulled = false; scene.add(im); }); }
 // ---- ground, roads, blocks (sidewalk ring + lawn), lane markings, street lamps
 const gg = new THREE.PlaneGeometry(3000, 3000); { const uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 500, uv.getY(i) * 500); }
+try { REAL = initRealism({ renderer, scene, skyMat, hemi }); } catch { REAL = null; }
 const ground = new THREE.Mesh(gg, M.ground); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
 const ROADL = WORLD + 120, whiteLine = mat(0xe8e8e0, { roughness: 0.7 });
 GRID.forEach((g, k) => {
@@ -510,14 +513,14 @@ function updateEnv() {
   tmpA.copy(cNight).lerp(cDayT, day).lerp(cDuskT, dusk * 0.6).lerp(cGrey, over); tmpB.copy(cNightH).lerp(cDayH, day).lerp(cDuskH, dusk * 0.75).lerp(cGreyH, over);
   skyMat.uniforms.top.value.copy(tmpA); skyMat.uniforms.hor.value.copy(tmpB); skyMat.uniforms.night.value = clamp(1 - day * 2) * (1 - over); skyMat.uniforms.haze.value = over; skyMat.uniforms.skyM.value = skyLoaded ? clamp(day * 1.5 - 0.25) * (1 - over) : 0;
   skyMat.uniforms.sunDir.value.set(Math.cos(a) * 0.9, el, 0.3).normalize(); skyMat.uniforms.sunCol.value.setHSL(0.09, 0.9, 0.45 + 0.1 * (1 - dusk)).multiplyScalar(clamp(el * 4 + 0.3) * (1 - over));
-  scene.fog.color.copy(tmpB).convertSRGBToLinear(); scene.fog.far = lerp(2600, 400, over) * (1 - 0.45 * dusk); scene.fog.near = lerp(400, 40, over);
+  scene.fog.color.copy(tmpB).convertSRGBToLinear(); scene.fog.far = lerp(2300, 400, over) * (1 - 0.35 * dusk); scene.fog.near = lerp(420, 40, over);   // aerial perspective: distant land fades into haze
   sun.position.set(sx + Math.cos(a) * 170, Math.max(10, Math.sin(a) * 170 + 12), sz + 60); sun.target.position.set(...(() => { const s = selSite(); const [x, z] = P(s.lot.x, s.lot.y); return [x, 0, z] as [number, number, number]; })());
   sun.intensity = clamp(el * 1.8) * 2.6 * (1 - 0.72 * over); sun.color.setHSL(0.095, 0.55 + dusk * 0.4, 0.9 - dusk * 0.18);
   glowMat.opacity = clamp(1 - day * 2.2) * (1 - 0.4 * over);
   bdMat.color.setScalar(lerp(0.12, 0.92, day) * (1 - 0.3 * over));
-  hemi.intensity = 0.34 + 0.5 * day * (1 - 0.35 * over); hemi.color.copy(tmpA).lerp(new THREE.Color(0xffffff), 0.35).convertSRGBToLinear(); hemi.groundColor.set(lin(0x40503a));
+  hemi.intensity = (0.34 + 0.5 * day * (1 - 0.35 * over)) * (REAL?.hasEnv ? 0.45 : 1);   // sky IBL now provides most ambient light hemi.color.copy(tmpA).lerp(new THREE.Color(0xffffff), 0.35).convertSRGBToLinear(); hemi.groundColor.set(lin(0x40503a));
   moon.position.set(sx - 80, 120, sz + 60); moon.target.position.set(sx, 0, sz); moon.intensity = clamp(0.35 - el * 1.2) * 0.9;
-  renderer.toneMappingExposure = lerp(2.0, 0.95, day);
+  renderer.toneMappingExposure = lerp(2.0, 0.95, day); REAL?.update(day, over);
   const glow = el < 0.08 ? 1 : 0; M.glass.emissiveIntensity = glow * 0.95; M.lamp.emissiveIntensity = glow * 2.4; G.CAR_LIGHTS.head.emissiveIntensity = 0.1 + (glow || over > 0.5 ? 1 : 0) * 2.2; G.CAR_LIGHTS.tail.emissiveIntensity = 0.15 + (glow || over > 0.5 ? 1 : 0) * 1.4;
   const wet = clamp(wxf * 1.4); M.road.roughness = lerp(0.92, 0.38, wet); M.road.color.setScalar(lerp(1, 0.7, wet)); M.ground.color.setScalar(lerp(1, 0.78, wet)); M.lawn.color.setScalar(lerp(1, 0.8, wet)); M.pad.roughness = lerp(0.9, 0.5, wet);
   const cop = clamp(0.1 + over * 0.75 + cl * 0.2) * clamp(day * 1.2 + 0.1); clouds.forEach((c: any, i: number) => { c.material.opacity = cop * (0.5 + 0.5 * ((i * 37) % 10) / 10); c.position.x += 0.04 * (1 + (i % 3)) * (1 + wxf); if (c.position.x > 1100) c.position.x = -1100; c.material.color.setScalar(lerp(1, 0.55, over) * clamp(day + 0.2)); });
