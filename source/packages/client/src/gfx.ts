@@ -222,3 +222,39 @@ export function gableGeo(W: number, D: number, h: number, over = 0.6) {
   const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.25, uv.getY(i) * 0.25);
   return g;
 }
+
+// ---- building detail textures (alpha-tested, so a whole grille/fence is one quad: cheap on phones)
+/** Malaysian decorative window grille: square frame, vertical bars and a diamond/curl band. Transparent background. */
+export function grilleCanvas(): HTMLCanvasElement {
+  const c = cv(256), x = c.getContext("2d")!; x.clearRect(0, 0, 256, 256); x.strokeStyle = "#fff"; x.lineCap = "round";
+  x.lineWidth = 10; x.strokeRect(5, 5, 246, 246);
+  x.lineWidth = 6; for (let i = 1; i < 6; i++) { const px = i * 256 / 6; x.beginPath(); x.moveTo(px, 0); x.lineTo(px, 256); x.stroke(); }
+  x.beginPath(); x.moveTo(0, 96); x.lineTo(256, 96); x.moveTo(0, 160); x.lineTo(256, 160); x.stroke();
+  x.lineWidth = 4; for (let i = 0; i < 6; i++) { const cx = (i + 0.5) * 256 / 6; x.beginPath(); x.moveTo(cx, 100); x.lineTo(cx + 19, 128); x.lineTo(cx, 156); x.lineTo(cx - 19, 128); x.closePath(); x.stroke();
+    x.beginPath(); x.arc(cx, 52, 12, 0.3, Math.PI * 1.7); x.stroke(); x.beginPath(); x.arc(cx, 204, 12, Math.PI * 1.3, Math.PI * 0.7 + Math.PI * 2); x.stroke(); }
+  return c;
+}
+/** Steel railing (pagar besi) with top/bottom rails and spear tips. Repeats horizontally every 2 m. */
+export function railCanvas(): HTMLCanvasElement {
+  const c = cv(256, 128), x = c.getContext("2d")!; x.clearRect(0, 0, 256, 128); x.fillStyle = "#fff";
+  x.fillRect(0, 22, 256, 7); x.fillRect(0, 112, 256, 8); x.fillRect(0, 62, 256, 4);
+  for (let i = 0; i < 16; i++) { const px = i * 16 + 6; x.fillRect(px, 14, 4, 106); x.beginPath(); x.moveTo(px - 3, 15); x.lineTo(px + 2, 3); x.lineTo(px + 7, 15); x.fill(); }
+  for (let i = 0; i < 8; i++) { x.strokeStyle = "#fff"; x.lineWidth = 3; x.beginPath(); x.arc(i * 32 + 16, 64, 10, Math.PI, 0); x.stroke(); }
+  return c;
+}
+/** Roller shutter (pintu gulung): horizontal ribs, faint grime toward the bottom. */
+export function shutterCanvas(): HTMLCanvasElement {
+  const c = cv(128), x = c.getContext("2d")!, r = rng(5); x.fillStyle = "#b9bec2"; x.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 128; y += 8) { const g = x.createLinearGradient(0, y, 0, y + 8); g.addColorStop(0, "#d6dadd"); g.addColorStop(0.6, "#a8aeb3"); g.addColorStop(1, "#7c8287"); x.fillStyle = g; x.fillRect(0, y, 128, 8); }
+  noise(x, 128, 128, r, 900, 60, 160, 0.15); return c;
+}
+/** Lit shop signboard (lightbox): gradient face, logo roundel, name and a small second line. */
+export function shopSignCanvas(name: string, sub: string, bg: string, accent: string, aspect = 5.3): HTMLCanvasElement {
+  const W = Math.min(2048, Math.round(192 * aspect)), c = cv(W, 192), x = c.getContext("2d")!; const g = x.createLinearGradient(0, 0, 0, 192); g.addColorStop(0, bg); g.addColorStop(1, "#0a0f18"); x.fillStyle = g; x.fillRect(0, 0, W, 192);
+  x.fillStyle = "rgba(255,255,255,.08)"; x.fillRect(0, 0, W, 70);
+  x.strokeStyle = "#e9edf1"; x.lineWidth = 10; x.strokeRect(5, 5, W - 10, 182);
+  x.fillStyle = accent; x.beginPath(); x.arc(110, 96, 62, 0, 7); x.fill(); x.fillStyle = "#fff"; x.font = "bold 70px system-ui,Arial"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(name[0], 110, 100);
+  x.textAlign = "left"; x.fillStyle = "#fff"; x.font = "bold 84px system-ui,Arial"; x.fillText(name, 200, 76, W - 240);
+  x.fillStyle = accent; x.fillRect(200, 124, W - 240, 4); x.fillStyle = "#e6ebf0"; x.font = "36px system-ui,Arial"; x.fillText(sub, 200, 158, W - 240);
+  return c;
+}
