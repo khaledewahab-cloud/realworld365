@@ -1,6 +1,7 @@
 FROM node:22-slim
 WORKDIR /app
 COPY server.mjs index.html ./
+COPY models ./models
 # Pre-compute a state snapshot at build time so the container boots in
 # milliseconds instead of replaying every tick since EPOCH_MS.
 # These defaults must match render.yaml; if they differ, the server simply

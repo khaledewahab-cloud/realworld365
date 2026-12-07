@@ -6,6 +6,7 @@ import { initStudio } from "./studio";
 import { initLife } from "./life";
 import { bakeInto } from "./bake";
 import { initReport } from "./report";
+import { loadManifest, loadModel, creditsText } from "./models";
 import { initRealism, grassMacro, lumpyCanopy, isLowEnd } from "./realism";
 import { GRASS_C, GRASS_N, GRASS_R, FOLIAGE } from "./photo";
 declare const THREE: any;
@@ -727,6 +728,12 @@ STUDIO = initStudio({ seed: () => seed, world: () => world, P, getLots, SITE, se
 }
 // Fasa 20: laporan harian bandar (baca sahaja)
 initReport({ world: () => world, top: document.getElementById("top"), catchingUp: () => $("ff").style.display === "flex" });
+// Model 3D realistik (.glb) dari /models/manifest.json; kosong = model prosedur biasa.
+loadManifest().then(list => {
+  const t = creditsText(); if (t) { const d = document.createElement("div"); d.id = "credits"; d.textContent = t; d.style.cssText = "position:fixed;left:6px;bottom:4px;font:10px system-ui;color:#fff8;pointer-events:none;z-index:5"; document.body.appendChild(d); }
+  if (list.length) console.info(`[models] ${list.length} model dalam manifest`);
+});
+(window as any).__rwModels = { loadManifest, loadModel };
 // ------------------------------------------------------------------ main loop
 function resize() { const h = innerHeight, w = STUDIO?.active ? Math.floor(h * 9 / 16) : innerWidth; renderer.setSize(w, h, false); canvas.style.cssText = STUDIO?.active ? `inset:0 auto auto 50%;transform:translateX(-50%);width:${w}px;height:${h}px` : ""; camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener("resize", resize); resize(); buildPkgs(); refreshUI();
