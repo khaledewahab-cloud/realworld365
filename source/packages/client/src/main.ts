@@ -7,6 +7,7 @@ import { initLife } from "./life";
 import { bakeInto } from "./bake";
 import { initReport } from "./report";
 import { loadManifest, loadModel, creditsText } from "./models";
+import { placeProps, type PropSpot } from "./props";
 import { initRealism, grassMacro, lumpyCanopy, isLowEnd } from "./realism";
 import { GRASS_C, GRASS_N, GRASS_R, FOLIAGE } from "./photo";
 declare const THREE: any;
@@ -729,11 +730,32 @@ STUDIO = initStudio({ seed: () => seed, world: () => world, P, getLots, SITE, se
 // Fasa 20: laporan harian bandar (baca sahaja)
 initReport({ world: () => world, top: document.getElementById("top"), catchingUp: () => $("ff").style.display === "flex" });
 // Model 3D realistik (.glb) dari /models/manifest.json; kosong = model prosedur biasa.
+// Prop jalan realistik (CC0): kedudukan daripada susun atur statik + RNG sendiri, tidak sentuh simulasi.
+function propSpots(): PropSpot[] {
+  const out: PropSpot[] = [], pr = rnd(36524), y = BASE;
+  getLots().forEach(l => { if (l.kind !== "shop") return; const [x, z] = P(l.x, l.y), fz = z + l.d / 2;
+    out.push({ id: "trash_can", x: x - l.w / 2 - 0.9, y, z: fz + 0.8, ry: pr() * 6.28 });
+    out.push({ id: "planter_box", x: x - l.w / 2 - 0.9, y, z: fz - 2.2, ry: Math.PI / 2 }, { id: "planter_box", x: x + l.w / 2 + 0.9, y, z: fz - 4.4, ry: Math.PI / 2 });
+    out.push({ id: "barrel", x: x + l.w / 2 + 1.0, y, z: z - l.d / 2 + 1.2, ry: pr() * 6.28 }, { id: "cardboard_box", x: x + l.w / 2 + 1.2, y, z: z - l.d / 2 + 2.6, ry: pr() * 6.28 }); });
+  for (let i = 0; i < GRID.length - 1; i++) for (let j = 0; j < GRID.length; j++) {
+    const t = (GRID[i] + GRID[i + 1]) / 2 - C + 4, g = GRID[j] - C, e = ROAD_W / 2 + 2.4;
+    for (const [x, z, ry] of [[t, g + e, 0], [g + e, t, Math.PI / 2]] as number[][]) {
+      const q = pr(); if (q < 0.22) out.push({ id: "street_bench", x, y: 0.16, z, ry }, { id: "trash_can", x: x + (ry ? 0 : 2.2), y: 0.16, z: z + (ry ? 2.2 : 0), ry: 0 });
+      else if (q < 0.34) out.push({ id: "wooden_bench", x, y: 0.16, z, ry });
+    }
+    if (j < GRID.length && pr() < 0.35) out.push({ id: "fire_hydrant", x: GRID[i] - C + ROAD_W / 2 + 1.1, y: 0.16, z: g + ROAD_W / 2 + 1.1, ry: pr() * 6.28 });
+  }
+  { const [dx, dz] = P(28, 28); for (let k = 0; k < 6; k++) out.push({ id: k < 3 ? "barrel" : "cardboard_box", x: dx + 12.2 + (k % 2) * 0.9, y, z: dz - 5 + k * 1.3, ry: pr() * 6.28 });
+    for (let k = 0; k < 3; k++) out.push({ id: "road_barrier", x: dx - 16 + k * 3.2, y, z: dz + 11, ry: 0 });
+    out.push({ id: "covered_car", x: dx - 14.5, y, z: dz + 3, ry: Math.PI / 2 }); }
+  return out;
+}
 loadManifest().then(list => {
+  if (list.length) placeProps(scene, propSpots()).then(n => console.info(`[models] ${n} prop diletakkan`)).catch(e => console.warn("[models] prop gagal", e));
   const t = creditsText(); if (t) { const d = document.createElement("div"); d.id = "credits"; d.textContent = t; d.style.cssText = "position:fixed;left:6px;bottom:4px;font:10px system-ui;color:#fff8;pointer-events:none;z-index:5"; document.body.appendChild(d); }
   if (list.length) console.info(`[models] ${list.length} model dalam manifest`);
 });
-(window as any).__rwModels = { loadManifest, loadModel };
+(window as any).__rwModels = { loadManifest, loadModel, spots: () => propSpots(), view: (x: number, z: number, d: number, t = 0.6, p = 0.12) => { camMode = "aerial"; th = t; ph = p; dist = d; tgt.set(x, 1.5, z); } };
 // ------------------------------------------------------------------ main loop
 function resize() { const h = innerHeight, w = STUDIO?.active ? Math.floor(h * 9 / 16) : innerWidth; renderer.setSize(w, h, false); canvas.style.cssText = STUDIO?.active ? `inset:0 auto auto 50%;transform:translateX(-50%);width:${w}px;height:${h}px` : ""; camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener("resize", resize); resize(); buildPkgs(); refreshUI();

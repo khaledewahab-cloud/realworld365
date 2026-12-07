@@ -19,3 +19,10 @@ Fail di sini dihidangkan oleh server di `/models/<nama>.glb`. `manifest.json` me
 4. Model CC-BY wajib ada `credit`; ia dipaparkan di penjuru kiri bawah skrin.
 
 Had cadangan: kereta/rumah < 20k segi tiga selepas optimum, pokok/orang < 5k, setiap fail < 1 MB.
+
+## Aset semasa
+| id | Sumber | Lesen |
+|---|---|---|
+| trash_can, planter_box, barrel, cardboard_box, street_bench, wooden_bench, fire_hydrant, road_barrier, covered_car | Poly Haven (polyhaven.com) | CC0 |
+
+Prop diletakkan oleh `client/src/props.ts` (InstancedMesh, kedudukan daripada susun atur statik + RNG sendiri). Simulasi tidak disentuh.

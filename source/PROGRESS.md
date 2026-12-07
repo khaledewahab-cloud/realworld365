@@ -54,12 +54,14 @@ Kemas kini fail ini pada penghujung setiap sesi.
 
 | Tarikh | Keputusan | Sebab |
 |---|---|---|
+| 2026-12-07 | Model 3D realistik melalui glTF (models/manifest.json); prop jalan CC0 dari Poly Haven | Pemilik mahu visual tidak kartun; aset percuma tanpa login |
 | (isi) | | |
 
 ## Log sesi
 
 | Tarikh | Apa dibuat | Apa seterusnya | Isu |
 |---|---|---|---|
+| 2026-12-07 | 9 prop CC0 (Poly Haven) diletakkan sebagai InstancedMesh: 50 objek di depan kedai, kaki lima, gudang | Kereta, pokok kelapa, orang realistik (Sketchfab CC-BY, perlu login) | Sumber tanpa login hanya ada model low-poly kartun |
 | (isi) | | | |
 
 ## Pemantauan kos

@@ -1,1 +1,76 @@
-{ "models": [] }
+{
+ "models": [
+  {
+   "id": "trash_can",
+   "kind": "prop",
+   "file": "ph_metal_trash_can.glb",
+   "credit": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/metal_trash_can"
+  },
+  {
+   "id": "planter_box",
+   "kind": "prop",
+   "file": "ph_planter_box_01.glb",
+   "credit": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/planter_box_01"
+  },
+  {
+   "id": "barrel",
+   "kind": "prop",
+   "file": "ph_barrel_01.glb",
+   "credit": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/Barrel_01"
+  },
+  {
+   "id": "cardboard_box",
+   "kind": "prop",
+   "file": "ph_cardboard_box_01.glb",
+   "credit": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/cardboard_box_01"
+  },
+  {
+   "id": "street_bench",
+   "kind": "prop",
+   "file": "ph_modular_street_seating.glb",
+   "credit": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/modular_street_seating"
+  },
+  {
+   "id": "wooden_bench",
+   "kind": "prop",
+   "file": "ph_painted_wooden_bench.glb",
+   "credit": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/painted_wooden_bench"
+  },
+  {
+   "id": "fire_hydrant",
+   "kind": "prop",
+   "file": "ph_fire_hydrant.glb",
+   "credit": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/fire_hydrant"
+  },
+  {
+   "id": "road_barrier",
+   "kind": "prop",
+   "file": "ph_concrete_road_barrier_02.glb",
+   "credit": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/concrete_road_barrier_02"
+  },
+  {
+   "id": "covered_car",
+   "kind": "prop",
+   "file": "ph_covered_car.glb",
+   "credit": "Poly Haven",
+   "license": "CC0",
+   "url": "https://polyhaven.com/a/covered_car"
+  }
+ ]
+}
