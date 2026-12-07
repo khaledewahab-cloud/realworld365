@@ -71,6 +71,12 @@ http.createServer((req, res) => {
   // Health: 200 "ok" while the simulation keeps up with the clock; 503 if it is stuck
   // or far behind (HEALTH_MAX_LAG_TICKS), so Render restarts it and the monitor alerts.
   else if (u === "/healthz") { const lag = serverTick() - world.clock.tick; const ok = lag <= HEALTH_MAX_LAG; res.writeHead(ok ? 200 : 503, cors); res.end(ok ? "ok" : `lagging ${lag} ticks`); }
+  // 3D models (.glb) and their manifest. Names are whitelisted, so no path traversal.
+  else if (/^\/models\/[a-z0-9_-]+\.(glb|json)$/.test(u)) {
+    const f = [path.join(root, u), path.join(root, "..", u)].find(x => fs.existsSync(x));
+    if (!f) { res.writeHead(404, cors); res.end("not found"); }
+    else { res.writeHead(200, { "content-type": u.endsWith(".glb") ? "model/gltf-binary" : "application/json", "access-control-allow-origin": "*", "cache-control": u.endsWith(".json") ? "no-cache" : "public, max-age=86400" }); fs.createReadStream(f).pipe(res); }
+  }
   else if (u === "/" || u === "/index.html") { try { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); res.end(html()); } catch { res.writeHead(500); res.end("dist/index.html missing: run npm run build:web"); } }
   else { res.writeHead(404); res.end("not found"); }
 }).listen(PORT, () => console.log(`[rw365] http://localhost:${PORT}  seed=${st.seed} rate=${st.rate} tick/s`));
