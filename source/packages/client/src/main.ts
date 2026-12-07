@@ -137,6 +137,7 @@ const bd = new THREE.Mesh(new THREE.CylinderGeometry(1450, 1450, 150, 96, 1, tru
 const gg = new THREE.PlaneGeometry(3000, 3000); { const uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 500, uv.getY(i) * 500); }
 try { REAL = initRealism({ renderer, scene, skyMat, hemi }); } catch { REAL = null; }
 const ground = new THREE.Mesh(gg, M.ground); ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; scene.add(ground);
+const BAKE_FROM = scene.children.length;   // roads, markings, lamps, blocks and all lots below are static: merged into chunks after the realism pass
 const ROADL = WORLD + 120, whiteLine = mat(0xe8e8e0, { roughness: 0.7 });
 GRID.forEach((g, k) => {
   addM(G.boxGeo(ROADL, 0.06, ROAD_W, 6), M.road, 0, 0, g - C, scene, false); addM(G.boxGeo(ROAD_W, 0.06, ROADL, 6), M.road, g - C, 0.004, 0, scene, false);
@@ -203,7 +204,6 @@ function eaves(g: any, W: number, D: number, over: number, y: number, x = 0, z =
   addM(G.cyl(0.05, y - 0.25, 6), M.gutter, x + W / 2 - 0.2, 0.25, z + D / 2 + 0.08, g, false);   // downpipe at the front corner
 }
 
-const BAKE_FROM = scene.children.length;
 // ---- town: houses, shops, empty lots (all static scenery; people/cars/sites are driven by simulation)
 const plasterCache: Record<number, any> = {}; const plasterMat = (c: number) => plasterCache[c] ??= mat(c, { map: tex.plaster, bumpMap: tex.plaster, bumpScale: 0.4, roughness: 0.95 });
 function rnd(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -363,7 +363,7 @@ const DECALS: any[] = [];
   const nH = 90, bodyG = new THREE.BoxGeometry(9, 4, 7), roofG = G.hipRoofGeo(9, 7, 2.4, 0.5), bI = new THREE.InstancedMesh(bodyG, mat(0xeee6d2), nH), rI = new THREE.InstancedMesh(roofG, M.roofT, nH), o = new THREE.Object3D();
   for (let i = 0; i < nH; i++) { const a = dr() * 6.283, rr = 270 + dr() * 420, y = 2; o.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr); o.rotation.set(0, dr() * 3.14, 0); o.scale.setScalar(0.9 + dr() * 0.6); o.updateMatrix(); bI.setMatrixAt(i, o.matrix); o.position.y = 4; o.updateMatrix(); rI.setMatrixAt(i, o.matrix); }
   bI.frustumCulled = rI.frustumCulled = false; scene.add(bI, rI); }
-{ const r = bakeInto(scene, BAKE_FROM); console.log("[bake]", r.merged, "meshes ->", r.chunks, "chunks"); }
+{ const r = bakeInto(scene, BAKE_FROM, isLowEnd ? 1e9 : 200); console.log("[bake]", r.merged, "meshes ->", r.chunks, "chunks"); }
 // ------------------------------------------------------------------ construction sites (stages DERIVED from simulation state: R06)
 const W = 14, D = 10, FH = 3.2, H = FH * 2, MAXS = 40;
 const dirtOver = (g: any, m: any) => addM(new THREE.PlaneGeometry(SITE.w, SITE.d), m, 0, 0.02, 0, g, false);
@@ -620,7 +620,7 @@ function updatePuddles(dt: number) {
 // ---- ambient traffic: cars drive the road grid (purely visual, deterministic enough, zero sim cost)
 const TRAF: { o: any; horiz: boolean; line: number; lane: number; dir: number; s: number; v: number }[] = [];
 { const tr = rnd(5150), cc = [0x8a1c1c, 0x1c3f7a, 0xcfd2d6, 0x222428, 0x2f5a3a, 0xd8d4c8, 0x9a7a2a, 0x5a1f5a];
-  for (let i = 0; i < 22; i++) { const o = G.carObj(cc[Math.floor(tr() * cc.length)], M); o.scale.setScalar(1.05); const br = bakeInto(o, 0, 1e9); if (i === 0) console.log("[bake] car", br.merged, br.chunks, o.children.length); scene.add(o); const dir = tr() < 0.5 ? 1 : -1; TRAF.push({ o, horiz: tr() < 0.5, line: GRID[Math.floor(tr() * GRID.length)] - C, lane: -dir * ROAD_W * 0.23, dir, s: (tr() - 0.5) * WORLD, v: 5 + tr() * 5 }); } }
+  for (let i = 0, nCar = isLowEnd ? 12 : 22; i < nCar; i++) { const o = G.carObj(cc[Math.floor(tr() * cc.length)], M); o.scale.setScalar(1.05); const br = bakeInto(o, 0, 1e9); if (i === 0) console.log("[bake] car", br.merged, br.chunks, o.children.length); scene.add(o); const dir = tr() < 0.5 ? 1 : -1; TRAF.push({ o, horiz: tr() < 0.5, line: GRID[Math.floor(tr() * GRID.length)] - C, lane: -dir * ROAD_W * 0.23, dir, s: (tr() - 0.5) * WORLD, v: 5 + tr() * 5 }); } }
 let LIFE: any = null;
 function updateTraffic(dt: number) {
   const wxf = world.weather.intensity, k = Math.min(dt, 0.1) * (1 - 0.35 * wxf) * (mult > 0 ? 1 : 0);
@@ -712,7 +712,8 @@ function updateUI() {
   const ev = world.events; const evKey = ev.length ? ev[ev.length - 1].tick * 1000 + ev.length : 0; if (evKey !== lastEvIdx) { lastEvIdx = evKey; $("ev").innerHTML = ev.slice(-14).reverse().map(e => { const [ic, tx] = evText(e); return `<div><time>${fmtT(e.tick)}</time>${e.site ? "<b>#" + e.site + "</b> " : ""}${ic} ${tx}</div>`; }).join(""); }
 }
 
-{ const qb = document.createElement("button"); qb.id = "qual"; qb.textContent = HQ ? "✨ Kualiti tinggi" : "⚡ Ringan"; qb.title = "Ringan = lancar & data kecil (lalai). Kualiti tinggi = tekstur foto dari internet (lebih berat)."; qb.onclick = () => { try { localStorage.setItem("rw.hq", HQ ? "0" : "1"); } catch { /* ignore */ } location.reload(); }; document.getElementById("top")?.appendChild(qb); }
+{ const qb = document.createElement("button"); qb.id = "qual"; qb.textContent = HQ ? "✨ Kualiti tinggi" : isLowEnd ? "📱 Jimat" : "⚡ Ringan"; qb.title = "Jimat = untuk telefon (paling lancar, bateri tahan). Ringan = lancar & data kecil. Kualiti tinggi = tekstur foto dari internet (lebih berat). Klik untuk tukar.";
+  qb.onclick = () => { try { const next = HQ ? ["0", "1"] : isLowEnd ? ["0", "0"] : ["1", "0"]; localStorage.setItem("rw.hq", next[0]); localStorage.setItem("rw.lite", next[1]); } catch { /* ignore */ } location.reload(); }; document.getElementById("top")?.appendChild(qb); }
 
 // ------------------------------------------------------------------ kad maklumat (klik rumah/kedai) + mod foto
 {
@@ -736,7 +737,7 @@ function updateUI() {
     if (!HQ && !hqDone) { pb.textContent = "⏳ Memuat tekstur foto…"; loadHQ(); window.setTimeout(() => { pb.textContent = "📷 Foto"; pb.click(); }, 4500); return; }
     const ui = ["top", "left", "right"].map(i => document.getElementById(i)).filter(Boolean) as HTMLElement[], foot = document.querySelector("footer") as HTMLElement | null, old = ui.map(e => e.style.display);
     ui.forEach(e => { e.style.display = "none"; }); if (foot) foot.style.display = "none"; card.style.display = "none";
-    requestAnimationFrame(() => { const pr0 = renderer.getPixelRatio(), sm0 = sun.shadow.mapSize.x; if (sm0 < 4096) { sun.shadow.mapSize.set(4096, 4096); sun.shadow.map?.dispose(); sun.shadow.map = null; } renderer.setPixelRatio(Math.min(4, 3840 / innerWidth)); renderer.setSize(innerWidth, innerHeight, false); renderer.render(scene, camera); const smRestore = () => { if (sm0 < 4096) { sun.shadow.mapSize.set(sm0, sm0); sun.shadow.map?.dispose(); sun.shadow.map = null; } }; const c2 = document.createElement("canvas"); c2.width = canvas.width; c2.height = canvas.height; const x = c2.getContext("2d")!; x.drawImage(canvas, 0, 0);
+    requestAnimationFrame(() => { const pr0 = renderer.getPixelRatio(), sm0 = sun.shadow.mapSize.x; if (sm0 < 4096) { sun.shadow.mapSize.set(4096, 4096); sun.shadow.map?.dispose(); sun.shadow.map = null; } renderer.setPixelRatio(Math.min(4, 3840 / innerWidth)); renderer.setSize(innerWidth, innerHeight, false); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); const smRestore = () => { if (sm0 < 4096) { sun.shadow.mapSize.set(sm0, sm0); sun.shadow.map?.dispose(); sun.shadow.map = null; } }; const c2 = document.createElement("canvas"); c2.width = canvas.width; c2.height = canvas.height; const x = c2.getContext("2d")!; x.drawImage(canvas, 0, 0);
       const hh = world.clock.minuteOfDay, label = `REAL WORLD 365 · Hari ${world.clock.day + 1} · ${String(Math.floor(hh / 60)).padStart(2, "0")}:${String(Math.floor(hh % 60)).padStart(2, "0")}`; x.font = `${Math.round(c2.width / 55)}px system-ui`; x.fillStyle = "rgba(0,0,0,.45)"; x.fillRect(12, c2.height - 12 - c2.width / 40, x.measureText(label).width + 20, c2.width / 40); x.fillStyle = "#fff"; x.fillText(label, 22, c2.height - 18 - c2.width / 160);
       renderer.setPixelRatio(pr0); smRestore(); resize();
       c2.toBlob(b => { if (b) { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "real-world-365.png"; a.click(); } ui.forEach((e, i) => { e.style.display = old[i]; }); if (foot) foot.style.display = ""; }); });
@@ -808,7 +809,19 @@ loadManifest().then(list => {
 // ------------------------------------------------------------------ main loop
 function resize() { const h = innerHeight, w = STUDIO?.active ? Math.floor(h * 9 / 16) : innerWidth; renderer.setSize(w, h, false); canvas.style.cssText = STUDIO?.active ? `inset:0 auto auto 50%;transform:translateX(-50%);width:${w}px;height:${h}px` : ""; camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener("resize", resize); resize(); buildPkgs(); refreshUI();
+{ const top = document.getElementById("top"), mt = document.getElementById("mtg");   // phones: controls fold away so the city fills the screen
+  if (top && mt) { if (innerWidth <= 600) top.classList.add("min"); mt.onclick = () => top.classList.toggle("min"); } }
 let last = performance.now(), saveT = 0;
+// ---- phones: redraw the sun's shadow map every 4th frame (the sun moves slowly), and trade pixels for frame rate when it drops
+if (isLowEnd) renderer.shadowMap.autoUpdate = false;
+const DPR_MAX = renderer.getPixelRatio(), DPR_MIN = isLowEnd ? 0.6 : 0.75; let shN = 0, dprT = 0, dprN = 0, dprS = 0;
+function adaptQuality(dt: number, busy: boolean) {
+  if (isLowEnd && (++shN & 3) === 0) renderer.shadowMap.needsUpdate = true;
+  if (HQ || busy) { dprT = dprN = dprS = 0; return; } dprT += dt; dprS += dt; dprN++; if (dprT < 2) return;
+  const avg = dprS / dprN, pr = renderer.getPixelRatio(); dprT = dprN = dprS = 0;
+  const np = avg > 0.045 ? Math.max(DPR_MIN, pr - 0.15) : avg < 0.022 ? Math.min(DPR_MAX, pr + 0.1) : pr;
+  if (Math.abs(np - pr) > 1e-3) { renderer.setPixelRatio(np); resize(); console.log("[perf] dpr", np.toFixed(2), "avg ms", Math.round(avg * 1000)); }
+}
 function frame(now: number) {
   { const ts = now / 1000; for (const s of G.SWAY) { s.o.rotation.z = Math.sin(ts * 1.4 + s.p) * s.a; s.o.rotation.x = Math.cos(ts * 1.1 + s.p) * s.a * 0.7; } }
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -824,7 +837,7 @@ function frame(now: number) {
   LIFE.update(dt, now / 1000); updateEnv(); updateLightning(dt); updatePuddles(dt); updateSplash(world.weather.intensity); updateActors(now / 1000); updateTraffic(dt); updateCamera(dt); updateRain(dt);
   uiT += dt; if (uiT > 0.15) { uiT = 0; updateUI(); }
   saveT += dt; if (saveT > 3) { saveT = 0; save(); }
-  renderer.render(scene, camera); requestAnimationFrame(frame);
+  adaptQuality(dt, world.clock.tick < ffTarget); renderer.render(scene, camera); requestAnimationFrame(frame);
 }
 addEventListener("pagehide", save); document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
 syncServer(true); setInterval(() => syncServer(false), 30000);
