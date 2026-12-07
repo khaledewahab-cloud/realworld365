@@ -30,7 +30,7 @@ export function initLife2(X: any) {
     if (a.mf > 600 && a.mf < 960 && a.day !== lastDayAmb && ((a.day * 2654435761) >>> 0) % 100 < 40) { lastDayAmb = a.day; dispatch("amb", a.day, a.sirenFn); }
     const f = job.v; if (!f) return; const blink = Math.floor(tsec * 6) % 2 === 0; redL.color.setHex(blink ? 0xff2020 : 0x300808); blueL.color.setHex(blink ? 0x0a1840 : 0x2060ff);
     if (job.st === 0) { job.x += 16 * dt; if (job.x >= job.tx) { job.st = 1; job.t = 9; } } else if (job.st === 1) { job.t -= dt; if (job.t <= 0) job.st = 2; } else { job.x -= 16 * dt; if (job.x <= -WORLD / 2 + 4) { f.o.visible = false; job.v = null; return; } }
-    f.o.position.set(job.x, BASE - 0.08, job.line + (job.st === 2 ? -1 : 1) * ROAD_W * 0.23); f.o.rotation.y = job.st === 2 ? -Math.PI / 2 : Math.PI / 2;
+    f.o.position.set(job.x, BASE - 0.08, job.line + (job.st === 2 ? 1 : -1) * ROAD_W * 0.23); f.o.rotation.y = job.st === 2 ? -Math.PI / 2 : Math.PI / 2;
   }
 
   // ------------------------------------------------------------------ elevated LRT: viaduct, station, 3-car train
