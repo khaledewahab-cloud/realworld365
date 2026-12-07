@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Realistic-look helpers: procedural PBR textures (no external images), geometry builders. Pure rendering — never touches sim state.
 declare const THREE: any;
+import { realCar, type BodyKind } from "./car3d";
 
 function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const cv = (w: number, h = w) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
@@ -166,8 +167,12 @@ function carParts() {
   };
   return carShared;
 }
+let carReal = true, carN = 0;
+/** Realistic loft-built cars (car3d.ts) unless turned off for low-end devices. */
+export function setCarReal(v: boolean) { carReal = v; }
 /** Sedan, forward = +z. Shares geometry between cars (cheap); paint colour per car. */
 export function carObj(color: number, M: any) {
+  if (carReal) { const k = [0, 1, 0, 2, 1][carN++ % 5] as BodyKind; return realCar(color, k, CAR_LIGHTS); }
   const P = carParts(), g = new THREE.Group(), paint = mat(color, { roughness: 0.28, metalness: 0.55 });
   const body = new THREE.Mesh(P.lower, paint); body.castShadow = true; g.add(body);
   const cab = new THREE.Mesh(P.cabin, P.glass); cab.castShadow = true; g.add(cab);
