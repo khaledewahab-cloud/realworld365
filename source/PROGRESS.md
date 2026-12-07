@@ -93,3 +93,4 @@ Dompet penduduk (RM100 awal, gaji RM0.15/min bekerja), kedai (stok, harga 8–18
 - Phase 18: top-down 90° drone view button, 4K photo export, ground blotch decals fade in top-down
 - Fasa 19: 📷 Foto muat tekstur fotoscan (HQ) atas permintaan + bayang 4096 semasa tangkap, kekal ringan semasa main
 - Fasa 20 (PR 19): landskap organik paparan sahaja (client/src/terrain.ts): jalan grid dibengkokkan jadi lengkung, bukit di luar pekan, lembah sungai, pantai timur berpasir + laut. Simulasi & hash tidak berubah; bend W()/unW() hanya untuk lukisan, klik dipetakan balik dengan unW.
+- Fasa 21 (PR 20): mercu tanda paparan (client/src/landmarks.ts): masjid berkubah + menara (tingkap bercahaya waktu malam) di tapak kosong pertama berhampiran pekan, jeti nelayan dengan bot terapung bergoyang, pokok kelapa & pondok di pantai. Sudut kamera baharu: 🕌 Masjid, ⛵ Jeti & pantai.
