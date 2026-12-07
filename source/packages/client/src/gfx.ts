@@ -67,8 +67,9 @@ export function cloudCanvas(): HTMLCanvasElement { const c = cv(256), x = c.getC
 export function signCanvas(text: string, bg = "#0f3d6e", fg = "#fff"): HTMLCanvasElement { const c = cv(512, 128), x = c.getContext("2d")!; x.fillStyle = bg; x.fillRect(0, 0, 512, 128); x.strokeStyle = fg; x.lineWidth = 6; x.strokeRect(6, 6, 500, 116); x.fillStyle = fg; x.font = "bold 64px system-ui,Arial"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(text, 256, 68); return c; }
 
 /** Box with its base at y=0 (origin on the ground). uvScale makes textures keep world scale (tile = metres). */
-export function boxGeo(w: number, h: number, d: number, tile = 0, baseline = true) {
-  const g = new THREE.BoxGeometry(w, h, d); if (baseline) g.translate(0, h / 2, 0);
+/** segLen > 0 subdivides long sides every segLen metres (needed so the landscape bend can curve roads, pads and wires). */
+export function boxGeo(w: number, h: number, d: number, tile = 0, baseline = true, segLen = 0) {
+  const g = segLen > 0 ? new THREE.BoxGeometry(w, h, d, Math.max(1, Math.ceil(w / segLen)), 1, Math.max(1, Math.ceil(d / segLen))) : new THREE.BoxGeometry(w, h, d); if (baseline) g.translate(0, h / 2, 0);
   if (tile > 0) { const uv = g.attributes.uv, n = g.attributes.normal; for (let i = 0; i < uv.count; i++) { const nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i)); const u = uv.getX(i), v = uv.getY(i); let su = w, sv = h; if (nx > 0.5) { su = d; sv = h; } else if (ny > 0.5) { su = w; sv = d; } else { su = w; sv = h; } uv.setXY(i, u * su / tile, v * sv / tile); } }
   return g;
 }

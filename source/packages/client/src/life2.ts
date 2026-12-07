@@ -35,8 +35,8 @@ export function initLife2(X: any) {
 
   // ------------------------------------------------------------------ elevated LRT: viaduct, station, 3-car train
   const LZ = -176, LH = 8.5, concrete = mat(0x9a9a94, { roughness: 1 });
-  { const g = new THREE.Group(); g.position.set(0, BASE, LZ); scene.add(g); g.userData.keep = true;
-    addM(G.boxGeo(WORLD - 6, 0.9, 5.2, 0), concrete, 0, LH - 0.9, 0, g); addM(G.boxGeo(WORLD - 6, 0.12, 0.14, 0, false), M.steel, 0, LH + 0.02, -0.9, g, false); addM(G.boxGeo(WORLD - 6, 0.12, 0.14, 0, false), M.steel, 0, LH + 0.02, 0.9, g, false);
+  { const g = new THREE.Group(); g.position.set(0, BASE, LZ); scene.add(g); g.userData.keep = true; g.userData.bendVerts = true;
+    addM(G.boxGeo(WORLD - 6, 0.9, 5.2, 0, true, 4), concrete, 0, LH - 0.9, 0, g); addM(G.boxGeo(WORLD - 6, 0.12, 0.14, 0, false, 4), M.steel, 0, LH + 0.02, -0.9, g, false); addM(G.boxGeo(WORLD - 6, 0.12, 0.14, 0, false, 4), M.steel, 0, LH + 0.02, 0.9, g, false);
     for (let x = -WORLD / 2 + 8; x < WORLD / 2 - 4; x += 20) addM(G.boxGeo(1.4, LH - 0.9, 1.6, 0), concrete, x, 0, 0, g);
     addM(G.boxGeo(34, 0.4, 7.5, 0), mat(0xd9d9d2), 0, LH + 0.1, 0, g); addM(G.boxGeo(36, 0.3, 9, 0), mat(0x2a6fdb), 0, LH + 3.6, 0, g, false); for (const sx of [-15, -5, 5, 15]) for (const sz of [-3.2, 3.2]) addM(G.cyl(0.12, 3.5, 6), M.steel, sx, LH + 0.3, sz, g, false);
     addM(G.boxGeo(7, 3.0, 0.2, 0, false), G.toTex ? new THREE.MeshStandardMaterial({ map: G.toTex(G.signCanvas("STESEN LRT", "#14416f")) }) : mat(0x14416f), 0, LH + 1.6, -3.4, g, false);
