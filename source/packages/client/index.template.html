@@ -9,7 +9,7 @@
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
 canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
-.panel{position:fixed;background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.panel{position:fixed;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 button{font:inherit;color:var(--tx);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:8px;padding:5px 9px;cursor:pointer}
 button:hover{background:rgba(255,255,255,.16)}button.on{background:var(--acc);color:#04101f;border-color:var(--acc);font-weight:600}
 </style>
@@ -32,8 +32,8 @@ button:hover{background:rgba(255,255,255,.16)}button.on{background:var(--acc);co
   <div class="tok" title="Token AI digunakan semasa simulasi berjalan">Token AI: 0 · Kos: RM0</div>
 </div>
 <style>
-#left{top:112px;left:10px;width:300px;max-height:calc(100% - 186px);overflow:auto}
-#right{top:112px;right:10px;width:310px;max-height:calc(100% - 186px);overflow:auto}
+#left{top:var(--toph,112px);left:10px;width:300px;max-height:calc(100% - var(--toph,112px) - 74px);overflow:auto}
+#right{top:var(--toph,112px);right:10px;width:310px;max-height:calc(100% - var(--toph,112px) - 74px);overflow:auto}
 h2{margin:0 0 6px;font-size:11px;letter-spacing:.1em;color:var(--mut);text-transform:uppercase}
 .pk{display:grid;grid-template-columns:18px 1fr auto;gap:2px 6px;align-items:center;margin:5px 0}
 .bar{grid-column:2/4;height:5px;background:rgba(255,255,255,.1);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok);width:0}

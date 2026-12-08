@@ -59,7 +59,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xaec9d8, 400, 2600);
 const camera = new THREE.PerspectiveCamera(48, 1, 0.2, 4000);
 const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x4a5a3a, 0.6); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff1d8, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(HQ ? 4096 : isLowEnd ? 1024 : 2048, HQ ? 4096 : isLowEnd ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06;
+const sun = new THREE.DirectionalLight(0xfff1d8, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(isLowEnd ? 1024 : 2048, isLowEnd ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06;
 const sc = sun.shadow.camera; sc.left = -80; sc.right = 80; sc.top = 80; sc.bottom = -80; sc.near = 1; sc.far = 600; scene.add(sun, sun.target);
 const moon = new THREE.DirectionalLight(0x6f86c8, 0.0); scene.add(moon);
 const P = (x: number, y: number) => [x - C, y - C] as const;
@@ -142,8 +142,8 @@ const bd = new THREE.Mesh(new THREE.CylinderGeometry(1450, 1450, 150, 96, 1, tru
 const nearTrack = (x: number, z: number, m: number) => GRID.some(g => (Math.abs(x - (g - C)) < m && Math.abs(z) > WORLD / 2 + 50) || (Math.abs(z - (g - C)) < m && Math.abs(x) > WORLD / 2 + 50));
 const landClear = (x: number, z: number, m = 0) => onLand(x, z, m) && Math.abs(z - riverZ(x)) > RIVER_W / 2 + 7 + m && Math.hypot(x - POND[0], z - POND[1]) > POND[2] + 6 + m && !nearTrack(x, z, 5 + m);
 const canopyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.95 }); FOL.push(canopyMat);
-const canopyGeo = organicCanopy(isLowEnd ? 0 : 1); void lumpyCanopy;
-{ const fr = rnd(777), dummy = new THREE.Object3D(), N = isLowEnd ? 1600 : 3000, im = new THREE.InstancedMesh(canopyGeo, canopyMat, N), c = new THREE.Color();
+const canopyGeo = organicCanopy(isLowEnd ? 0 : 1), canopyLite = organicCanopy(0); void lumpyCanopy;   // lite: distant forest + shrubs (too small on screen to show the extra triangles)
+{ const fr = rnd(777), dummy = new THREE.Object3D(), N = isLowEnd ? 1600 : 3000, im = new THREE.InstancedMesh(canopyLite, canopyMat, N), c = new THREE.Color();
   for (let i = 0; i < N; i++) { const a = fr() * 6.283, rr = 285 + Math.pow(fr(), 1.3) * 1000, s = 3 + fr() * 5.5 + rr / 260;
     dummy.position.set(Math.cos(a) * rr, s * 0.75 + (fr() < 0.15 ? 3 : 0), Math.sin(a) * rr); dummy.scale.set(s * (0.85 + fr() * 0.5), s * (0.7 + fr() * 0.5), s * (0.85 + fr() * 0.5)); if (!landClear(dummy.position.x, dummy.position.z, s * 0.6)) dummy.scale.setScalar(0); dummy.rotation.set(0, fr() * 6.283, 0); dummy.updateMatrix(); im.setMatrixAt(i, dummy.matrix);
     c.setHex(CANOPY_GREENS[Math.floor(fr() * CANOPY_GREENS.length)]).convertSRGBToLinear().multiplyScalar(3.4 + fr() * 1.2); im.setColorAt(i, c); }
@@ -874,7 +874,7 @@ OCC.push([LM.mosque[0] - 21, LM.mosque[1] - 21, LM.mosque[0] + 21, LM.mosque[1] 
   const put = (geo: any, m: any, list: number[][], f: (d: any, e: number[]) => void, col: boolean, shadow: boolean) => { const im = new THREE.InstancedMesh(geo, m, list.length);
     list.forEach((e, k) => { f(dummy, e); dummy.updateMatrix(); im.setMatrixAt(k, dummy.matrix); if (col) im.setColorAt(k, c.setHex(CANOPY_GREENS[Math.floor(gr() * CANOPY_GREENS.length)]).convertSRGBToLinear().multiplyScalar(3.6 + gr() * 1.2)); });
     im.castShadow = shadow; im.receiveShadow = true; scene.add(im); };
-  put(canopyGeo, canopyMat, bush, (d, [x, z, s]) => { d.position.set(x, BASE + s * 0.3, z); d.scale.set(s * 1.1, s * 0.75, s); d.rotation.set(0, gr() * 6.28, 0); }, true, !isLowEnd);
+  put(canopyLite, canopyMat, bush, (d, [x, z, s]) => { d.position.set(x, BASE + s * 0.3, z); d.scale.set(s * 1.1, s * 0.75, s); d.rotation.set(0, gr() * 6.28, 0); }, true, !isLowEnd);
   put(canopyGeo, canopyMat, tree, (d, [x, z, s]) => { d.position.set(x, BASE + 3.4 * s + 1.2, z); d.scale.set(2.6 * s, 2.2 * s, 2.6 * s); d.rotation.set(0, gr() * 6.28, 0); }, true, true);
   put(G.cyl(0.18, 1, 6), M.bark, tree, (d, [x, z, s]) => { d.position.set(x, BASE, z); d.scale.set(s, 3.6 * s + 0.6, s); d.rotation.set(0, 0, 0); }, false, true);
   console.log("[green]", bush.length, "pokok renek,", tree.length, "pokok"); }
@@ -917,7 +917,7 @@ STUDIO = initStudio({ seed: () => seed, world: () => world, P, getLots, SITE, se
   el("ev_follow").onclick = () => { const a = world.agents; let n = followI + 1; for (let k = 0; k < a.active; k++) { const i = (followI + 1 + k) % a.active; if (a.state[i] === AState.Moving) { n = i; break; } } followI = n; camMode = "follow"; dist = 28; ph = 0.4; refreshUI(); };
   addEventListener("keydown", e => { if (e.key === "6") { el("ev_follow").onclick(); } });
   labels(); sbx();
-  const news = document.createElement("div"); news.className = "hud"; news.style.cssText = "position:fixed;top:128px;left:50%;transform:translateX(-50%);padding:4px 14px;border-radius:14px;background:rgba(10,16,30,.78);color:#fff;font:12.5px system-ui;display:none;pointer-events:none;z-index:5;border:1px solid rgba(255,255,255,.18);max-width:88vw;text-align:center"; document.body.appendChild(news);
+  const news = document.createElement("div"); news.className = "hud"; news.style.cssText = "position:fixed;top:var(--toph,128px);left:50%;transform:translateX(-50%);padding:4px 14px;border-radius:14px;background:rgba(10,16,30,.78);color:#fff;font:12.5px system-ui;display:none;pointer-events:none;z-index:5;border:1px solid rgba(255,255,255,.18);max-width:88vw;text-align:center"; document.body.appendChild(news);
   let nT = 0, lastEt = world.clock.tick, lastDayN = world.clock.day, lastTr = world.treasury, lastCond = world.weather.cond;
   const show = (t: string) => { news.textContent = t; news.style.display = "block"; nT = 10; };
   setInterval(() => {
@@ -973,17 +973,20 @@ loadManifest().then(list => {
 // ------------------------------------------------------------------ main loop
 function resize() { const h = innerHeight, w = STUDIO?.active ? Math.floor(h * 9 / 16) : innerWidth; renderer.setSize(w, h, false); canvas.style.cssText = STUDIO?.active ? `inset:0 auto auto 50%;transform:translateX(-50%);width:${w}px;height:${h}px` : ""; camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener("resize", resize); resize(); buildPkgs(); refreshUI();
+// side panels start below the top bar, however many rows its buttons wrap into
+{ const bar = document.getElementById("top");
+  if (bar && typeof ResizeObserver !== "undefined") new ResizeObserver(() => document.documentElement.style.setProperty("--toph", `${Math.ceil(bar.getBoundingClientRect().bottom) + 8}px`)).observe(bar); }
 { const top = document.getElementById("top"), mt = document.getElementById("mtg");   // phones: controls fold away so the city fills the screen
   if (top && mt) { if (innerWidth <= 600) top.classList.add("min"); mt.onclick = () => top.classList.toggle("min"); } }
 let last = performance.now(), saveT = 0;
-// ---- phones: redraw the sun's shadow map every 4th frame (the sun moves slowly), and trade pixels for frame rate when it drops
-if (isLowEnd) renderer.shadowMap.autoUpdate = false;
-const DPR_MAX = renderer.getPixelRatio(), DPR_MIN = isLowEnd ? 0.6 : 0.75; let shN = 0, dprT = 0, dprN = 0, dprS = 0;
+// ---- redraw the sun's shadow map only every 2nd frame (phones: 4th), and trade pixels for frame rate when it drops (all quality modes)
+renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+const DPR_MAX = renderer.getPixelRatio(), DPR_MIN = Math.min(DPR_MAX, isLowEnd ? 0.6 : 0.7), SH_EVERY = isLowEnd ? 4 : 2; let shN = 0, dprT = 0, dprN = 0, dprS = 0;
 function adaptQuality(dt: number, busy: boolean) {
-  if (isLowEnd && (++shN & 3) === 0) renderer.shadowMap.needsUpdate = true;
-  if (HQ || busy) { dprT = dprN = dprS = 0; return; } dprT += dt; dprS += dt; dprN++; if (dprT < 2) return;
+  if (++shN % SH_EVERY === 0) renderer.shadowMap.needsUpdate = true;
+  if (busy) { dprT = dprN = dprS = 0; return; } dprT += dt; dprS += dt; dprN++; if (dprT < 2) return;
   const avg = dprS / dprN, pr = renderer.getPixelRatio(); dprT = dprN = dprS = 0;
-  const np = avg > 0.045 ? Math.max(DPR_MIN, pr - 0.15) : avg < 0.022 ? Math.min(DPR_MAX, pr + 0.1) : pr;
+  const np = avg > 0.036 ? Math.max(DPR_MIN, pr - 0.15) : avg < 0.022 ? Math.min(DPR_MAX, pr + 0.1) : pr;
   if (Math.abs(np - pr) > 1e-3) { renderer.setPixelRatio(np); resize(); console.log("[perf] dpr", np.toFixed(2), "avg ms", Math.round(avg * 1000)); }
 }
 function frame(now: number) {
@@ -999,7 +1002,7 @@ function frame(now: number) {
     acc += dt * mult / 60; let n = Math.min(Math.floor(acc), 1500); acc -= Math.floor(acc); if (n > 0) world.step(n);
   }
   LIFE.update(dt, now / 1000); updateEnv(); updateLightning(dt); updatePuddles(dt); updateSplash(vWx()); updateActors(now / 1000); updateTraffic(dt); updateCamera(dt); updateRain(dt); { const m = vMin(); LM.update(now / 1000, m < 400 || m > 1150 ? 1 : 0); }
-  uiT += dt; if (uiT > 0.15) { uiT = 0; updateUI(); }
+  uiT += dt; if (uiT > 0.5) { uiT = 0; updateUI(); }
   saveT += dt; if (saveT > 3) { saveT = 0; save(); }
   adaptQuality(dt, world.clock.tick < ffTarget); warpRigid(true); renderer.render(scene, camera); warpRigid(false); requestAnimationFrame(frame);
 }
