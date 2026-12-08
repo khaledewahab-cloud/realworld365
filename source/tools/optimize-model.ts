@@ -2,6 +2,9 @@
 //   npx tsx tools/optimize-model.ts <input.glb|.gltf> <name> [--tris 20000] [--tex 1024]
 // -> ../models/<name>.glb  (simplified mesh, WebP textures, meshopt-compressed)
 // Then add an entry to ../models/manifest.json (kind, file, credit, licence).
+// AI image-to-3D meshes (e.g. TRELLIS.2) come with a baked UV atlas of many small islands: simplifying
+// them here smears the texture (dark spots). Pick the face count in the generator instead (its
+// decimation target bakes the texture after decimating) and use --tris 999999 to keep the mesh.
 import path from "node:path";
 import fs from "node:fs";
 import { NodeIO } from "@gltf-transform/core";
@@ -22,9 +25,16 @@ const tris = () => doc.getRoot().listMeshes().reduce((s, m) => s + m.listPrimiti
 const before = Math.round(tris());
 await doc.transform(dedup(), prune(), weld());
 if (before > maxTris) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio: maxTris / before, error: 0.02 }));
+// Opaque materials: drop the alpha channel first, so the WebP encoder keeps the colour stored
+// under alpha = 0 (the padding around UV islands) instead of turning it black.
+for (const t of doc.getRoot().listTextures()) {
+  const blended = doc.getRoot().listMaterials().some(m => m.getAlphaMode() !== "OPAQUE" && m.getBaseColorTexture() === t);
+  const img = t.getImage(); if (!img || blended) continue;
+  t.setImage(new Uint8Array(await sharp(img).removeAlpha().png().toBuffer())).setMimeType("image/png");
+}
 await doc.transform(
   textureCompress({ encoder: sharp, targetFormat: "webp", resize: [tex, tex] }),
-  reorder({ encoder: MeshoptEncoder }), quantize(), meshopt({ encoder: MeshoptEncoder, level: "medium" }), prune(),
+  reorder({ encoder: MeshoptEncoder }), quantize({ quantizeTexcoord: 16 }), meshopt({ encoder: MeshoptEncoder, level: "medium" }), prune(),
 );
 const out = path.resolve(import.meta.dirname, "../../models", `${name}.glb`);
 fs.mkdirSync(path.dirname(out), { recursive: true });
