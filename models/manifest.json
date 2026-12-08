@@ -71,6 +71,15 @@
    "credit": "Poly Haven",
    "license": "CC0",
    "url": "https://polyhaven.com/a/covered_car"
+  },
+  {
+   "id": "trellis_rumah_kedai",
+   "kind": "shop",
+   "file": "trellis_rumah_kedai.glb",
+   "fileLite": "trellis_rumah_kedai_512.glb",
+   "credit": "Microsoft TRELLIS.2 (AI)",
+   "license": "MIT",
+   "url": "https://huggingface.co/microsoft/TRELLIS.2-4B"
   }
  ]
 }
