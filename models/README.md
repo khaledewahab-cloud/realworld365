@@ -15,6 +15,7 @@ Fail di sini dihidangkan oleh server di `/models/<nama>.glb`. `manifest.json` me
    { "id": "sedan1", "kind": "car", "file": "kereta_sedan.glb", "scale": 1, "rotY": 0,
      "credit": "Nama Pencipta", "license": "CC-BY-4.0", "url": "https://..." }
    ```
+   `fileLite` (pilihan): fail lebih ringan untuk telefon/GPU lemah.
    `kind`: house, shop, car, bus, truck, tree, palm, bush, person, prop.
 4. Model CC-BY wajib ada `credit`; ia dipaparkan di penjuru kiri bawah skrin.
 
@@ -23,6 +24,7 @@ Had cadangan: kereta/rumah < 20k segi tiga selepas optimum, pokok/orang < 5k, se
 ## Aset semasa
 | id | Sumber | Lesen |
 |---|---|---|
+| trellis_rumah_kedai (kind shop, ganti 4 kedai; telefon guna `fileLite` 512) | Dijana dengan Microsoft TRELLIS.2 daripada imej Z-Image-Turbo, lihat `docs/trellis/` | MIT / Apache-2.0 |
 | trash_can, planter_box, barrel, cardboard_box, street_bench, wooden_bench, fire_hydrant, road_barrier, covered_car | Poly Haven (polyhaven.com) | CC0 |
 
 Prop diletakkan oleh `client/src/props.ts` (InstancedMesh, kedudukan daripada susun atur statik + RNG sendiri). Simulasi tidak disentuh.

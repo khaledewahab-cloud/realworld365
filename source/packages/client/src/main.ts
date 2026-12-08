@@ -8,7 +8,7 @@ import { bakeInto } from "./bake";
 import { initLandmarks } from "./landmarks";
 import { W as bendW, unW, RIVER_W, riverZ, POND, onLand, shoreX, SEA_Y, height as terrainH, warpMeshVertices, warpInstances } from "./terrain";
 import { initReport } from "./report";
-import { loadManifest, loadModel, creditsText } from "./models";
+import { loadManifest, loadModel, modelsOf, creditsText } from "./models";
 import { placeProps, type PropSpot } from "./props";
 import { initRealism, grassMacro, lumpyCanopy, organicCanopy, CANOPY_GREENS, isLowEnd } from "./realism";
 import { GRASS_C, GRASS_N, GRASS_R, FOLIAGE } from "./photo";
@@ -324,6 +324,7 @@ function buildHouseVariant(g: any, sty: number, w: number, d: number, h: number,
 }
 const lotTreeMeshes: Record<number, any[]> = {};
 const SHOPLAMP = new THREE.MeshBasicMaterial({ color: 0x22dd55 });
+const SHOPS: { g: any; body: any; w: number; d: number }[] = [];
 const shopNames = ["KEDAI RUNCIT", "MINI MART", "WARUNG MAKAN", "KEDAI BARANG"];
 const shopLook: [string, string, string][] = [["Barangan harian · Buka setiap hari", "#14416f", "#e0a526"], ["Runcit · Minuman sejuk · Topup", "#0f5a3a", "#e33d3d"], ["Nasi campur · Roti canai · Teh tarik", "#7a1f1f", "#f2b632"], ["Perkakasan · Elektrik · Paip", "#2b2f6b", "#35b3e8"]];
 getLots().forEach((l, li) => {
@@ -331,22 +332,25 @@ getLots().forEach((l, li) => {
   if (l.kind === "empty") { g.userData.keep = true; lotTreeMeshes[li] = []; const n = 2 + (r() < 0.5 ? 1 : 0); for (let i = 0; i < n; i++) { const t = r() < 0.45 ? G.palmObj(1.25 + r() * 0.45, li * 10 + i, M) : G.treeObj(1.3 + r() * 0.6, li * 10 + i, M); t.position.set((r() - 0.5) * 18, 0, (r() - 0.5) * 14); t.rotation.y = r() * 6; g.add(t); lotTreeMeshes[li].push(t); } bakeInto(g, 0, 1e9); lotTreeMeshes[li] = [g]; return; }
   const w = l.w, d = l.d, h = l.h;
   if (l.kind === "shop") {
-    addM(G.boxGeo(w + 0.3, 0.5, d + 0.3, 3), M.concrete, 0, 0, 0, g);
-    addM(G.boxGeo(w, h, d, 2.5), plasterMat(0xf2f1ec), 0, 0.5, 0, g); addM(G.boxGeo(w + 0.12, 0.9, d + 0.12, 0), mat(0x1f4e9c), 0, 0.5 + h - 1.6, 0, g, false);
-    addM(G.gableGeo(w, d, 2.4, 0.7), M.metal, 0, 0.5 + h, 0, g); addM(G.boxGeo(w * 0.9, 0.5, 2.2, 0), M.concrete, 0, 0.5 + h, d / 2 + 0.1, g, false);
-    addM(G.boxGeo(w - 2, 3, 0.15, 0, false), M.glass, 0, 2.0, d / 2 + 0.05, g, false); addM(G.boxGeo(w - 1.6, 3.3, 0.1, 0, false), mat(0x222a33), 0, 2.0, d / 2 + 0.0, g, false);
+    // the shop building itself sits in its own group, so a realistic model (models/manifest.json, kind "shop") can replace it
+    const body = new THREE.Group(); body.userData.keep = true; g.add(body);
+    addM(G.boxGeo(w + 0.3, 0.5, d + 0.3, 3), M.concrete, 0, 0, 0, body);
+    addM(G.boxGeo(w, h, d, 2.5), plasterMat(0xf2f1ec), 0, 0.5, 0, body); addM(G.boxGeo(w + 0.12, 0.9, d + 0.12, 0), mat(0x1f4e9c), 0, 0.5 + h - 1.6, 0, body, false);
+    addM(G.gableGeo(w, d, 2.4, 0.7), M.metal, 0, 0.5 + h, 0, body); addM(G.boxGeo(w * 0.9, 0.5, 2.2, 0), M.concrete, 0, 0.5 + h, d / 2 + 0.1, body, false);
+    addM(G.boxGeo(w - 2, 3, 0.15, 0, false), M.glass, 0, 2.0, d / 2 + 0.05, body, false); addM(G.boxGeo(w - 1.6, 3.3, 0.1, 0, false), mat(0x222a33), 0, 2.0, d / 2 + 0.0, body, false);
     for (let k = 0; k < 3; k++) { const pc = G.carObj([0xcfd2d6, 0x8a1c1c, 0x222428][k], M); pc.scale.setScalar(0.85); pc.position.set(-w / 2 + 2 + k * 3, 0, d / 2 + 4); pc.rotation.y = 1.57 + 0.1 * k; g.add(pc); }
-    const awn = addM(G.boxGeo(w - 1, 0.1, 2.0, 0), mat(0xb8362e), 0, 4.1, d / 2 + 1.0, g); awn.rotation.x = 0.28;
+    const awn = addM(G.boxGeo(w - 1, 0.1, 2.0, 0), mat(0xb8362e), 0, 4.1, d / 2 + 1.0, body); awn.rotation.x = 0.28;
     { const [sub, bg, ac] = shopLook[li % shopLook.length], st = G.toTex(G.shopSignCanvas(shopNames[li % shopNames.length], sub, bg, ac, (w - 3) / 1.3));   // lightbox sign, lit after dark
       const sm = new THREE.MeshStandardMaterial({ map: st, emissive: lin(0xffffff), emissiveMap: st, emissiveIntensity: 0, roughness: 0.35 }); SIGNS.push(sm);
-      addM(G.boxGeo(w - 2.8, 1.5, 0.3, 0, false), M.steel, 0, 5.4, d / 2 + 0.12, g, false); addM(G.boxGeo(w - 3, 1.3, 0.05, 0, false), sm, 0, 5.4, d / 2 + 0.3, g, false); }
+      addM(G.boxGeo(w - 2.8, 1.5, 0.3, 0, false), M.steel, 0, 5.4, d / 2 + 0.12, body, false); addM(G.boxGeo(w - 3, 1.3, 0.05, 0, false), sm, 0, 5.4, d / 2 + 0.3, body, false); }
     // shopfront: aluminium mullions + transom, roller-shutter box, five-foot-way columns, parapet hiding the roof
-    for (let k = 0; k <= 5; k++) addM(G.boxGeo(0.09, 3, 0.09, 0, false), M.steel, -(w - 2) / 2 + k * (w - 2) / 5, 2.0, d / 2 + 0.16, g, false);
-    addM(G.boxGeo(w - 2, 0.09, 0.09, 0, false), M.steel, 0, 2.85, d / 2 + 0.16, g, false); addM(G.boxGeo(w - 1.4, 0.45, 0.45, 0, false), M.shutter, 0, 3.78, d / 2 + 0.22, g, false); addM(G.boxGeo(w - 1.8, 0.3, 0.04, 0, false), M.shutter, 0, 3.42, d / 2 + 0.22, g, false);
-    for (const sx of [-1, 1]) addM(G.boxGeo(0.35, 3.4, 0.35, 0), M.white, sx * (w / 2 - 0.5), 0.5, d / 2 + 1.9, g);
-    addM(G.boxGeo(w + 0.3, 1.4, 0.22, 2), plasterMat(0xf2f1ec), 0, 0.5 + h, d / 2 + 1.1, g); addM(G.boxGeo(w + 0.5, 0.12, 0.36, 0), M.concrete, 0, 1.9 + h, d / 2 + 1.1, g, false); eaves(g, w, d, 0.7, 0.5 + h, 0, 0, true, M.fascia, 2.4);
-    addM(G.boxGeo(2, 1.2, 1.2, 0), M.metal, w / 2 + 1.5, 0.0, d / 2 - 1, g);   // AC / gas box
-    addM(G.boxGeo(1.6, 0.28, 0.1, 0, false), SHOPLAMP, w / 2 - 2.2, 4.6, d / 2 + 0.25, g, false);   // BUKA/TUTUP lamp (green/red by clock)
+    for (let k = 0; k <= 5; k++) addM(G.boxGeo(0.09, 3, 0.09, 0, false), M.steel, -(w - 2) / 2 + k * (w - 2) / 5, 2.0, d / 2 + 0.16, body, false);
+    addM(G.boxGeo(w - 2, 0.09, 0.09, 0, false), M.steel, 0, 2.85, d / 2 + 0.16, body, false); addM(G.boxGeo(w - 1.4, 0.45, 0.45, 0, false), M.shutter, 0, 3.78, d / 2 + 0.22, body, false); addM(G.boxGeo(w - 1.8, 0.3, 0.04, 0, false), M.shutter, 0, 3.42, d / 2 + 0.22, body, false);
+    for (const sx of [-1, 1]) addM(G.boxGeo(0.35, 3.4, 0.35, 0), M.white, sx * (w / 2 - 0.5), 0.5, d / 2 + 1.9, body);
+    addM(G.boxGeo(w + 0.3, 1.4, 0.22, 2), plasterMat(0xf2f1ec), 0, 0.5 + h, d / 2 + 1.1, body); addM(G.boxGeo(w + 0.5, 0.12, 0.36, 0), M.concrete, 0, 1.9 + h, d / 2 + 1.1, body, false); eaves(body, w, d, 0.7, 0.5 + h, 0, 0, true, M.fascia, 2.4);
+    addM(G.boxGeo(2, 1.2, 1.2, 0), M.metal, w / 2 + 1.5, 0.0, d / 2 - 1, body);   // AC / gas box
+    addM(G.boxGeo(1.6, 0.28, 0.1, 0, false), SHOPLAMP, w / 2 - 2.2, 4.6, d / 2 + 0.25, body, false);   // BUKA/TUTUP lamp (green/red by clock)
+    bakeInto(body, 0, 1e9); SHOPS.push({ g, body, w, d });
     return;
   }
   addM(G.boxGeo(w + 0.25, 0.5, d + 0.25, 3), M.concrete, 0, 0, 0, g);
@@ -950,7 +954,17 @@ function propSpots(): PropSpot[] {
     out.push({ id: "covered_car", x: dx - 14.5, y, z: dz + 3, ry: Math.PI / 2 }); }
   return out;
 }
+// Realistic shop building (kind "shop"): replaces the procedural shop body; the lot, parked cars and the sim are untouched.
+function placeShopModel() {
+  const e = modelsOf("shop")[0]; if (!e) return;
+  loadModel(e).then(tpl => { if (!tpl) return;
+    const sz = new THREE.Box3().setFromObject(tpl).getSize(new THREE.Vector3());
+    for (const s of SHOPS) { const o = tpl.clone(); o.scale.setScalar(s.w / Math.max(0.01, sz.x)); o.name = `shop:${e.id}`; s.g.add(o); s.body.visible = false; }
+    renderer.shadowMap.needsUpdate = true; console.info(`[models] ${SHOPS.length} kedai guna ${e.id}`);
+  });
+}
 loadManifest().then(list => {
+  placeShopModel();
   if (list.length) placeProps(scene, propSpots()).then(n => console.info(`[models] ${n} prop diletakkan`)).catch(e => console.warn("[models] prop gagal", e));
   const t = creditsText(); if (t) { const d = document.createElement("div"); d.id = "credits"; d.textContent = t; d.style.cssText = "position:fixed;left:6px;bottom:4px;font:10px system-ui;color:#fff8;pointer-events:none;z-index:5"; document.body.appendChild(d); }
   if (list.length) console.info(`[models] ${list.length} model dalam manifest`);

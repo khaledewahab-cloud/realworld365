@@ -35,3 +35,16 @@ Playwright Pixel 7 (SwiftShader, FPS tidak bermakna): draw call 188 → 189, seg
 
 ## Simulasi
 Tiada fail `sim-core` diubah. Hash `World(20261206,150,400)` pada tick 58456 = `518a50b3` (sama dengan live). Model belum dimasukkan ke `models/manifest.json`, jadi laman live tidak berubah.
+
+## Integrasi (ganti 4 kedai)
+- `main.ts`: badan kedai prosedur kini dalam kumpulan sendiri (`SHOPS`); bila model `kind: "shop"` dimuat, badan itu disorok dan model diletak (skala ikut lebar lot 16 m). Gagal muat = kedai prosedur kekal.
+- `models.ts`: medan `fileLite` dalam manifest; telefon/GPU lemah (`isLowEnd`) muat `trellis_rumah_kedai_512.glb`.
+- Playwright (SwiftShader, FPS tidak bermakna), paparan "Pekan & kedai":
+
+| | Draw call | Segi tiga | Geometri |
+|---|---|---|---|
+| Desktop sebelum → selepas | 232 → 225 | 7.22M → 7.36M | 1279 → 1114 |
+| Telefon (Pixel 7) sebelum → selepas | 188 → 182 | 2.19M → 2.33M | 734 → 595 |
+
+- FPS GPU sebenar (Chrome PC, Intel UHD, ujian tambah 1 model kelihatan): kira-kira −5% (15.0 → 14.5 dan 14.5 → 13.7).
+- Hash: tiada perubahan sim-core; tick 58456 = `518a50b3`.
