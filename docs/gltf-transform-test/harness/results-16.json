@@ -1,0 +1,134 @@
+[
+ {
+  "prof": "desktop",
+  "f": "orig",
+  "bytes": 2322276,
+  "tri": 145758,
+  "fetchMs": 1887.1000000000058,
+  "parseMs": 31,
+  "firstFrameMs": 1932.7000000000116,
+  "fps16": 1,
+  "tri16": 2332128
+ },
+ {
+  "prof": "desktop",
+  "f": "v1_high",
+  "bytes": 1755072,
+  "tri": 145758,
+  "fetchMs": 1770.8999999999942,
+  "parseMs": 39.89999999999418,
+  "firstFrameMs": 1824.6000000000058,
+  "fps16": 1,
+  "tri16": 2332128
+ },
+ {
+  "prof": "desktop",
+  "f": "v2_s50",
+  "bytes": 1382732,
+  "tri": 89344,
+  "fetchMs": 1834.5,
+  "parseMs": 42.29999999998836,
+  "firstFrameMs": 1891.3999999999942,
+  "fps16": 1.5,
+  "tri16": 1429504
+ },
+ {
+  "prof": "desktop",
+  "f": "v3_s25",
+  "bytes": 1112740,
+  "tri": 58970,
+  "fetchMs": 1759,
+  "parseMs": 36.20000000001164,
+  "firstFrameMs": 1811.2999999999884,
+  "fps16": 1.8,
+  "tri16": 943520
+ },
+ {
+  "prof": "desktop",
+  "f": "v5_s15",
+  "bytes": 957420,
+  "tri": 44394,
+  "fetchMs": 1791.600000000035,
+  "parseMs": 39,
+  "firstFrameMs": 1839.9000000000233,
+  "fps16": 2.3,
+  "tri16": 710304
+ },
+ {
+  "prof": "desktop",
+  "f": "v4_draco",
+  "bytes": 1122904,
+  "tri": 145732,
+  "fetchMs": 1866.7000000000116,
+  "parseMs": 315.79999999998836,
+  "firstFrameMs": 2206.0999999999767,
+  "fps16": 0.9,
+  "tri16": 2331712
+ },
+ {
+  "prof": "phone",
+  "f": "orig",
+  "bytes": 2322276,
+  "tri": 145758,
+  "fetchMs": 11779.799999999988,
+  "parseMs": 34.29999999998836,
+  "firstFrameMs": 11828,
+  "fps16": 0.4,
+  "tri16": 2332128
+ },
+ {
+  "prof": "phone",
+  "f": "v1_high",
+  "bytes": 1755072,
+  "tri": 145758,
+  "fetchMs": 8939.599999999977,
+  "parseMs": 38.600000000034925,
+  "firstFrameMs": 8990.099999999977,
+  "fps16": 0.4,
+  "tri16": 2332128
+ },
+ {
+  "prof": "phone",
+  "f": "v2_s50",
+  "bytes": 1382732,
+  "tri": 89344,
+  "fetchMs": 7072.100000000035,
+  "parseMs": 34.09999999997672,
+  "firstFrameMs": 7119.600000000035,
+  "fps16": 0.5,
+  "tri16": 1429504
+ },
+ {
+  "prof": "phone",
+  "f": "v3_s25",
+  "bytes": 1112740,
+  "tri": 58970,
+  "fetchMs": 5717.70000000007,
+  "parseMs": 29.900000000023283,
+  "firstFrameMs": 5765.5,
+  "fps16": 0.5,
+  "tri16": 943520
+ },
+ {
+  "prof": "phone",
+  "f": "v5_s15",
+  "bytes": 957420,
+  "tri": 44394,
+  "fetchMs": 4946.699999999953,
+  "parseMs": 28.5,
+  "firstFrameMs": 4988.400000000023,
+  "fps16": 0.6,
+  "tri16": 710304
+ },
+ {
+  "prof": "phone",
+  "f": "v4_draco",
+  "bytes": 1122904,
+  "tri": 145732,
+  "fetchMs": 5776,
+  "parseMs": 1959.5,
+  "firstFrameMs": 7752.800000000047,
+  "fps16": 0.3,
+  "tri16": 2331712
+ }
+]
